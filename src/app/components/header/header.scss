@@ -89,25 +89,17 @@
         font-size: 1.25rem;
     }
 
-    &:hover:not(.disabled) {
+    &:hover {
         --stroke: var(--accent-color);
         --fill: color-mix(in srgb, var(--accent-color) 18%, var(--panel-bg-raised));
     }
 
     // current page
     &.active,
-    &.active:hover:not(.disabled) {
+    &.active:hover {
         --stroke: var(--accent-color);
         --fill: var(--accent-color);
         color: var(--on-accent);
-    }
-
-    // not available yet (Play): a solid, muted block
-    &.disabled {
-        --stroke: color-mix(in srgb, var(--fg-color) 28%, var(--bg-container-color));
-
-        color: var(--fg-color-muted);
-        cursor: var(--cursor-disabled, not-allowed);
     }
 }
 
@@ -164,7 +156,7 @@
 }
 
 // Mobile layout: the logo and the actions stay on top, the main navigation becomes a bottom tab
-// bar (thumb reach). The disabled "coming soon" badge is dropped to save room.
+// bar (thumb reach).
 @include bp.mobile {
     .header-main-container {
         gap: var(--space-3);
@@ -207,11 +199,6 @@
             font-size: 2.25rem;
         }
 
-        // not available yet (Play): the muted block of desktop, at the size of the tabs
-        &.disabled {
-            --stroke: color-mix(in srgb, var(--fg-color) 28%, var(--bg-container-color));
-        }
-
         .nav-label {
             position: absolute;
             width: 1px;
@@ -219,10 +206,6 @@
             overflow: hidden;
             clip-path: inset(50%);
             white-space: nowrap;
-        }
-
-        app-ui-badge {
-            display: none;
         }
     }
 

@@ -20,11 +20,10 @@
                 <span class="material-symbols-rounded" aria-hidden="true">stack_hexagon</span>
                 <span class="nav-label">{{ 'nav.decks' | t }}</span>
             </a>
-            <span class="nav-link nav-play disabled" aria-disabled="true">
+            <a class="nav-link nav-play" routerLink="/play" routerLinkActive="active">
                 <span class="material-symbols-rounded" aria-hidden="true">group</span>
                 <span class="nav-label">{{ 'nav.play' | t }}</span>
-                <app-ui-badge [label]="'header.comingSoon' | t"></app-ui-badge>
-            </span>
+            </a>
         </nav>
     }
 
