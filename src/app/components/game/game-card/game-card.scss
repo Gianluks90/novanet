@@ -91,3 +91,26 @@ app-card-back {
         background-color: var(--accent-color);
     }
 }
+
+// a card the viewer can do something with (the engine's legal commands): outlined, and a button over
+// the whole card
+:host(.actionable) {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+    border-radius: var(--card-image-radius);
+}
+
+.act {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: var(--cursor-pointer, pointer);
+
+    &:hover {
+        background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+    }
+}

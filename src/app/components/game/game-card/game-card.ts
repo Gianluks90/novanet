@@ -1,10 +1,12 @@
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
 import { Component, computed, inject, input } from '@angular/core';
-import { CardObject } from '../../../engine/types';
+import { CardObject, Command } from '../../../engine/types';
 import { CardImage } from '../../card-image/card-image';
 import { CardBack } from '../../card-back/card-back';
 import { TranslatePipe } from '../../../i18n/translate-pipe';
 import { TranslationKey } from '../../../i18n/en';
 import { gameCard } from '../game-cards';
+import { GameInteraction } from '../game-interaction';
 import { GamePreview } from '../game-preview';
 
 export type CounterKind = 'advancement' | 'virus' | 'power' | 'agenda' | 'credit';
@@ -23,16 +25,20 @@ export const COUNTERS: { kind: CounterKind; icon: string; nr?: string; label: Tr
  * engine's `view` blanks the `cardId` of hidden objects), with the counters on it. A Corp card
  * installed and not rezzed that the viewer knows (their own) shows its face dimmed. The width
  * comes from `--card-w` (set by the parent); the height follows the 2:3 ratio.
+ *
+ * When the board says the viewer can do something with this card (`GameInteraction`: the engine's
+ * legal commands about it) the card is a button: one command is sent on click, several open a menu.
  */
 @Component({
   selector: 'app-game-card',
-  imports: [CardImage, CardBack, TranslatePipe],
+  imports: [CardImage, CardBack, TranslatePipe, CdkMenuTrigger, CdkMenu, CdkMenuItem],
   templateUrl: './game-card.html',
   styleUrl: './game-card.scss',
   host: {
     '[class.unrezzed]': 'unrezzed()',
     '[class.selected]': 'selected()',
     '[class.landscape]': 'landscape()',
+    '[class.actionable]': 'actions().length > 0',
     '(mouseenter)': 'onEnter()',
     '(mouseleave)': 'onLeave()',
   },
@@ -42,6 +48,21 @@ export class GameCard {
   protected preview = inject(GamePreview, { optional: true });
 
   public object = input.required<CardObject>();
+
+  private interaction = inject(GameInteraction, { optional: true });
+
+  /** The legal commands about this card, empty when there is nothing to do with it. */
+  public actions = computed<Command[]>(
+    () => this.interaction?.byObject().get(this.object().objectId) ?? [],
+  );
+
+  protected labelOf(command: Command) {
+    return this.interaction!.label(command);
+  }
+
+  protected run(command: Command): void {
+    this.interaction?.submit(command);
+  }
 
   protected onEnter(): void {
     this.preview?.object.set(this.object());

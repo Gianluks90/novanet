@@ -1,0 +1,15 @@
+<!-- The header carries the status of the match, what is being asked and the commands that are not about a
+     card; the board has the whole page. -->
+<ng-template appHeaderSlot>
+    <app-game-status [view]="view()"></app-game-status>
+    <app-game-actions [view]="view()" [legal]="legal()" (command)="submit($event)"></app-game-actions>
+    <div class="game-menu">
+        <select [value]="side()" [attr.aria-label]="'game.playAs' | t" (change)="changeSide($any($event.target))">
+            <option value="runner">Runner</option>
+            <option value="corp">Corp</option>
+        </select>
+        <app-ui-icon-button icon="restart_alt" [label]="'game.newGame' | t" (click)="restart()"></app-ui-icon-button>
+    </div>
+</ng-template>
+
+<app-game-board [view]="view()" [legal]="legal()" (command)="submit($event)"></app-game-board>

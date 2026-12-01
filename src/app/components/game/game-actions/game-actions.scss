@@ -1,0 +1,29 @@
+:host {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    min-width: 0;
+    gap: var(--space-4);
+}
+
+.prompt {
+    flex-shrink: 0;
+    color: var(--fg-color-muted);
+    font-family: var(--font-display);
+    font-size: var(--font-size-secondary);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    // it is the player's decision: the prompt lights up
+    &.mine {
+        color: var(--accent-color);
+    }
+}
+
+.buttons {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}

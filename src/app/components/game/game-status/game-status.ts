@@ -40,6 +40,14 @@ export class GameStatus {
         : { key: 'game.turn' as TranslationKey, args: [String(v.turn.number)] };
   });
 
+  /** Who won, once the game is over. */
+  public outcome = computed<{ key: TranslationKey; args: string[] } | null>(() => {
+    const v = this.view();
+    if (v.status !== 'ended') return null;
+    if (v.winner === 'draw' || v.winner === null) return { key: 'game.drawn', args: [] };
+    return { key: 'game.winner', args: [v.winner === 'corp' ? 'Corp' : 'Runner'] };
+  });
+
   public phaseKey = computed<TranslationKey | null>(() => {
     const v = this.view();
     return v.status === 'playing' ? PHASE_KEY[v.turn.phase] : null;

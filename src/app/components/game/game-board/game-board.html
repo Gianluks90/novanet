@@ -96,7 +96,17 @@
                             </div>
                         }
                     </div>
-                    <span class="server-name pile-label">{{ server.name.key | t: server.name.args }}</span>
+                    @if (interaction.runs().get(server.id); as runCommand) {
+                        <!-- the Runner can run here: the name is the button -->
+                        <button type="button" class="server-name pile-label run-btn"
+                            [title]="interaction.label(runCommand).key | t: interaction.label(runCommand).args"
+                            (click)="interaction.submit(runCommand)">
+                            <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
+                            {{ server.name.key | t: server.name.args }}
+                        </button>
+                    } @else {
+                        <span class="server-name pile-label">{{ server.name.key | t: server.name.args }}</span>
+                    }
                 </div>
             }
         </div>

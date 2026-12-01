@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { SYSTEM_GATEWAY_CATALOG } from '../../../engine/cards';
 import {
   CLICKS,
@@ -9,7 +9,7 @@ import {
   memoryUsed,
   strengthOf,
 } from '../../../engine/engine';
-import { CardObject, Catalog, GameState, Side, other } from '../../../engine/types';
+import { CardObject, Catalog, Command, GameState, Side, other } from '../../../engine/types';
 import { PlayerView } from '../../../engine/view';
 import {
   Z,
@@ -27,6 +27,7 @@ import { CardImage } from '../../card-image/card-image';
 import { GameCard } from '../game-card/game-card';
 import { GameCardDetail } from '../game-card-detail/game-card-detail';
 import { gameCard } from '../game-cards';
+import { GameInteraction } from '../game-interaction';
 import { GamePreview } from '../game-preview';
 
 /** A pile of cards (deck, discard): how many, and the card on top if it can be shown. */
@@ -77,7 +78,7 @@ interface Panel {
 @Component({
   selector: 'app-game-board',
   imports: [GameCard, GameCardDetail, CardBack, CardImage, UiBadge, TranslatePipe, NgTemplateOutlet],
-  providers: [GamePreview],
+  providers: [GamePreview, GameInteraction],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
   host: {
@@ -122,6 +123,22 @@ export class GameBoard {
 
   public view = input.required<PlayerView>();
   public catalog = input<Catalog>(SYSTEM_GATEWAY_CATALOG);
+  /**
+   * The commands the viewer may give now (the engine's `legalCommands` when it is their turn to
+   * decide, else none). The board makes them clickable where they belong: on the card they are
+   * about, on the server a run goes to. The rest (basic actions, end turn, answers to a choice…) are
+   * `app-game-actions`. A chosen command comes out of `command`.
+   */
+  public legal = input<Command[]>([]);
+  public command = output<Command>();
+
+  protected interaction = inject(GameInteraction);
+
+  constructor() {
+    this.interaction.emit = (c) => this.command.emit(c);
+    effect(() => this.interaction.view.set(this.view()));
+    effect(() => this.interaction.legal.set(this.legal()));
+  }
 
   public viewer = computed(() => this.view().viewer);
   public opponent = computed(() => other(this.viewer()));

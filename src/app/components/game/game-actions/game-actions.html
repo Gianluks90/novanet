@@ -1,0 +1,30 @@
+@if (prompt(); as p) {
+    <span class="prompt" [class.mine]="mine()">{{ p.key | t: p.args }}</span>
+}
+
+@if (mine()) {
+    <div class="buttons" role="group" [attr.aria-label]="'game.actions' | t">
+        @for (b of inlineChoices(); track $index) {
+            <app-ui-button size="small" [icon]="b.icon" [text]="b.label.key | t: b.label.args" [primary]="b.primary"
+                (click)="send(b.command)"></app-ui-button>
+        }
+        @if (menuChoices().length > 0) {
+            <app-ui-button size="small" icon="list" [text]="'game.cmd.choose' | t" [primary]="true"
+                [cdkMenuTriggerFor]="choiceMenu"></app-ui-button>
+        }
+        @for (b of actions(); track $index) {
+            <app-ui-button size="small" [icon]="b.icon" [text]="b.label.key | t: b.label.args" [primary]="b.primary"
+                (click)="send(b.command)"></app-ui-button>
+        }
+    </div>
+}
+
+<ng-template #choiceMenu>
+    <div class="ui-menu" cdkMenu>
+        @for (b of menuChoices(); track $index) {
+            <button type="button" class="ui-menu-item" cdkMenuItem (cdkMenuItemTriggered)="send(b.command)">
+                {{ b.label.key | t: b.label.args }}
+            </button>
+        }
+    </div>
+</ng-template>

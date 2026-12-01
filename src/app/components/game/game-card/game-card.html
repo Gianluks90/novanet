@@ -22,3 +22,21 @@
         }
     </div>
 }
+@if (actions().length === 1) {
+    <!-- one thing to do: a click does it -->
+    <button type="button" class="act" [title]="labelOf(actions()[0]).key | t: labelOf(actions()[0]).args"
+        [attr.aria-label]="labelOf(actions()[0]).key | t: labelOf(actions()[0]).args" (click)="run(actions()[0])"></button>
+} @else if (actions().length > 1) {
+    <!-- several: a menu of them -->
+    <button type="button" class="act" [cdkMenuTriggerFor]="menu" aria-haspopup="menu"
+        [attr.aria-label]="'game.cmd.choose' | t"></button>
+    <ng-template #menu>
+        <div class="ui-menu" cdkMenu>
+            @for (command of actions(); track $index) {
+                <button type="button" class="ui-menu-item" cdkMenuItem (cdkMenuItemTriggered)="run(command)">
+                    {{ labelOf(command).key | t: labelOf(command).args }}
+                </button>
+            }
+        </div>
+    </ng-template>
+}

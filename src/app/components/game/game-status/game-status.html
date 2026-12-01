@@ -3,6 +3,9 @@
     @if (phaseKey(); as phase) {
         <span class="turn-phase">{{ phase | t }}</span>
     }
+    @if (outcome(); as result) {
+        <span class="turn-phase outcome">{{ result.key | t: result.args }}</span>
+    }
 </div>
 <div class="run" [class.active]="!!run()">
     @if (run(); as r) {

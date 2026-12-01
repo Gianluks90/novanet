@@ -235,6 +235,28 @@
 // where the Runner is in the run: an outline on the piece of ice (or on the server, once past all the
 // ice) and an arrow on the right, from where the Runner comes
 .ice-slot,
+// a server the Runner can run on: its caption is a button (outline drawn inside, so the column keeps
+// its width)
+.run-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    border: 0;
+    background: transparent;
+    color: var(--accent-color);
+    box-shadow: inset 0 0 0 1px var(--accent-color);
+    cursor: var(--cursor-pointer, pointer);
+
+    .material-symbols-rounded {
+        font-size: 1rem;
+    }
+
+    &:hover {
+        background: var(--accent-color);
+        color: var(--on-accent);
+    }
+}
+
 .server-head {
     position: relative;
 
