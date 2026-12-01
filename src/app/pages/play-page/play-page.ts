@@ -43,6 +43,9 @@ const SKIP_GAME_START = true;
 /** How long the notice of points gained stays (ms). */
 const POINTS_BANNER_MS = 1800;
 
+/** The bot waits this long when a turn begins: the notice of the turn (1s) and a breath (ms). */
+const TURN_PAUSE_MS = 1800;
+
 /** How long the notice of a new turn stays (ms). */
 const TURN_BANNER_MS = 1000;
 
@@ -96,6 +99,8 @@ export class PlayPage {
   public pointsBanner = signal<{ mine: boolean; from: number; to: number } | null>(null);
   private pointsTimer: ReturnType<typeof setTimeout> | undefined;
   private lastBannerTurn = 0;
+  /** The turn whose notice has been waited for (see `runBots`). */
+  private pausedTurn = 0;
   private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   /** Bumped after every command: the session is not a signal, so this is what the views depend on. */
   private tick = signal(0);
@@ -226,6 +231,13 @@ export class PlayPage {
         const command = session.nextBotCommand();
         if (!command || generation !== this.generation) return;
         const side = command.player;
+        // a new turn: its notice is on the screen first, the bot starts after it
+        const turn = session.state.turn.number;
+        if (command.type !== 'mulligan' && turn !== this.pausedTurn) {
+          this.pausedTurn = turn;
+          await sleep(TURN_PAUSE_MS);
+          if (generation !== this.generation) return;
+        }
         this.thinking.set(side);
         await sleep(command.type === 'mulligan' ? THINK_MULLIGAN_MS : THINK_MS);
         if (generation !== this.generation) return;
@@ -360,6 +372,7 @@ export class PlayPage {
     this.notices.set([]);
     this.busy.set(false);
     this.lastBannerTurn = 0;
+    this.pausedTurn = 0;
     this.banner.set(null);
     this.begin();
     return true;

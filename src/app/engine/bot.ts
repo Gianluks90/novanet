@@ -20,6 +20,19 @@ const ANSWER_RANK: Record<string, number> = {
   no: -3,
 };
 
+/** An ambush works while it is installed and not rezzed (it is used when the Runner accesses it): rezzing it would only warn the Runner. */
+const isAmbush = (s: GameState, cat: Catalog, id: number): boolean =>
+  (data(s, cat, id).subtypes ?? []).some((t) => t.toLowerCase() === 'ambush');
+
+/** How much a server is worth protecting: the centrals (the Runner's easy targets), a remote that holds something. */
+function serverValue(s: GameState, server: string | undefined): number {
+  if (server === undefined || server === 'new') return 0;
+  if (server === 'rd') return 7;
+  if (server === 'hq') return 6;
+  if (server === 'archives') return 1;
+  return zone(s, Z.root(server)).length > 0 ? 8 : 0;
+}
+
 const rank = (value: number | string): number =>
   typeof value === 'number' ? 0 : (ANSWER_RANK[value] ?? 1);
 
@@ -36,7 +49,7 @@ function scoreAction(s: GameState, cat: Catalog, c: Command, jitter: number): nu
     case 'score':
       return 100;
     case 'rez':
-      return 50 + jitter;
+      return isAmbush(s, cat, c.objectId) ? -1000 : 50 + jitter;
     case 'useAbility':
       return 32 + jitter;
     case 'advance': {
@@ -51,10 +64,20 @@ function scoreAction(s: GameState, cat: Catalog, c: Command, jitter: number): nu
     case 'install': {
       const d = data(s, cat, c.objectId);
       if (side === 'runner') return d.type === 'program' ? 40 + jitter : 38 + jitter;
-      if (d.type === 'agenda' || d.type === 'asset') return 33 + jitter;
+      if (d.type === 'agenda' || d.type === 'asset') {
+        // a remote holds one agenda or asset: installing over one trashes it (CR 8.5.6a), so never there
+        const occupied =
+          c.server !== undefined &&
+          c.server !== 'new' &&
+          zone(s, Z.root(c.server)).some((id) => ['agenda', 'asset'].includes(data(s, cat, id).type));
+        return occupied ? -150 : 33 + jitter;
+      }
       if (d.type === 'ice') {
-        const protectsRemote = c.server !== undefined && c.server !== 'new' && !isCentral(c.server);
-        return (protectsRemote ? 30 : 12) + jitter;
+        // ice goes where the Runner would get in for nothing: R&D, HQ, a remote that holds a card; each
+        // piece already there makes the next one less urgent. A new, empty remote is not worth ice yet.
+        const there = c.server === undefined || c.server === 'new' ? 0 : zone(s, Z.ice(c.server)).length;
+        const value = serverValue(s, c.server);
+        return (value > 0 ? 28 + value * 1.5 - there * 7 : 6) + jitter;
       }
       return 14 + jitter;
     }
@@ -115,7 +138,7 @@ export function botCommand(s: GameState, cat: Catalog, rand: () => number): Comm
       const worth = rezzes.filter((c) => {
         if (c.type !== 'rez') return false;
         const cost = data(s, cat, c.objectId).cost ?? 0;
-        return credits - cost >= 1;
+        return credits - cost >= 1 && !isAmbush(s, cat, c.objectId);
       });
       return worth.length > 0 ? pick(worth) : (first('pass')[0] ?? legal[0]);
     }
