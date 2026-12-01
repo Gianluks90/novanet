@@ -22,7 +22,8 @@
     letter-spacing: 0.1em;
     text-transform: uppercase;
     cursor: var(--cursor-pointer, pointer);
-    @include hud.shape(var(--cut), var(--cut));
+    // the top-left corner can be cut differently from the other (`--cut-tl`, e.g. 0 for none)
+    @include hud.shape(var(--cut-tl, var(--cut)), var(--cut));
 
     &::before {
         content: '';
@@ -31,7 +32,10 @@
         z-index: -1;
         background: var(--fill);
         transition: background-color var(--duration-fast);
-        @include hud.shape(calc(var(--cut) - var(--line) * 0.586), calc(var(--cut) - var(--line) * 0.586));
+        @include hud.shape(
+            max(0px, calc(var(--cut-tl, var(--cut)) - var(--line) * 0.586)),
+            max(0px, calc(var(--cut) - var(--line) * 0.586))
+        );
     }
 
     &:hover:not(:disabled)::before {

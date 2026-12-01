@@ -3,14 +3,16 @@
 // The host is the square with two chamfered corners (the kit's shape): it carries the accent outline
 // and `.crop` is the window the picture moves in, inside the line. The parent sets the width.
 :host {
-    --cut: 10px;
+    // the chamfer of the corners; a parent can make it smaller (or none) with `--card-art-cut`
+    --cut: var(--card-art-cut, 10px);
+    --cut-br: var(--card-art-cut-br, var(--cut));
     --line: var(--hud-line);
 
     position: relative;
     display: block;
     width: 100%;
     background: var(--card-art-color, var(--accent-color));
-    @include hud.shape(var(--cut), var(--cut));
+    @include hud.shape(var(--cut), var(--cut-br));
 
     &[hidden] {
         display: none;
@@ -21,7 +23,7 @@
     position: absolute;
     inset: var(--line);
     overflow: hidden;
-    @include hud.shape(calc(var(--cut) - var(--line) * 0.586), calc(var(--cut) - var(--line) * 0.586));
+    @include hud.shape(max(0px, calc(var(--cut) - var(--line) * 0.586)), max(0px, calc(var(--cut-br) - var(--line) * 0.586)));
     // while the picture loads (or if it is slow)
     background: var(--panel-bg-raised);
 }
