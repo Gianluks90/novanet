@@ -15,3 +15,11 @@ for (const card of systemGatewayData as unknown as Card[]) {
 export function gameCard(cardId: string): Card | null {
   return BY_CARD_ID.get(cardId) ?? null;
 }
+
+/** Identities are named "Name: Subtitle". */
+export function identityNames(title: string): { name: string; subtitle: string } {
+  const colon = title.indexOf(':');
+  return colon < 0
+    ? { name: title, subtitle: '' }
+    : { name: title.slice(0, colon).trim(), subtitle: title.slice(colon + 1).trim() };
+}

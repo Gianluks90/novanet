@@ -1,16 +1,35 @@
 <!-- One card pile: the card on top if it can be shown, else a back; the count on a badge. -->
 <ng-template #pileTpl let-pile let-label="label">
-    <div class="pile">
-        <div class="pile-card">
+    <div class="pile" [class.setup-item]="pile.setup">
+        <div class="pile-card" [attr.data-deck]="pile.setup ? pile.side : null">
             @if (pile.top) {
                 <app-game-card [object]="pile.top" [landscape]="pile.topSideways"></app-game-card>
-            } @else if (pile.count > 0) {
+            } @else if (deckCount(pile) > 0) {
                 <div class="pile-back"><app-card-back [side]="pile.side"></app-card-back></div>
             } @else {
                 <div class="pile-empty"></div>
             }
-            @if (pile.count > 0) {
-                <span class="pile-badge hud-num">{{ pile.count }}</span>
+            @if (deckCount(pile) > 0) {
+                <span class="pile-badge setup-badge hud-num">
+                    @if (pile.setup && stage() === 'setup') {
+                        <!-- the setup: it counts up as the cards land (see .count-up) -->
+                        <span class="count-up" [style.--target]="deckCount(pile)"></span>
+                    } @else {
+                        {{ deckCount(pile) }}
+                    }
+                </span>
+            }
+            <!-- the setup: the cards of the deck fall one after the other onto the spot and build the pile -->
+            @if (pile.setup && stage() === 'setup') {
+                <div class="setup-fall" aria-hidden="true">
+                    @for (n of fallIndexes; track n) {
+                        @if (n < deckCount(pile)) {
+                            <div class="falling-card" [style.--i]="n" [style.--tilt]="tilt(n)">
+                                <div class="pile-back"><app-card-back [side]="pile.side"></app-card-back></div>
+                            </div>
+                        }
+                    }
+                </div>
             }
         </div>
         @if (label) {
@@ -21,8 +40,11 @@
 
 <!-- A player's panel: the bar at the foot of their half, with credits, clicks and the other numbers. -->
 <ng-template #panelTpl let-panel>
-    <div class="player-panel hud-panel is-quiet is-raised" [class.is-turn]="view().turn.active === panel.side">
-        <span class="hud-tab">{{ (panel.side === viewer() ? 'game.you' : 'game.opponent') | t }}</span>
+    <div class="player-panel hud-panel is-quiet is-raised" [class.is-turn]="view().turn.active === panel.side"
+        [class.is-thinking]="thinking() === panel.side">
+        <span class="hud-tab">{{ (panel.side === viewer() ? 'game.you' : 'game.opponent') | t }}
+            <span class="dots" [class.on]="thinking() === panel.side" aria-hidden="true"><i></i><i></i><i></i></span>
+        </span>
         <!-- label above, the game's own icon and the value under it -->
         <dl class="stats">
             <div class="stat" [title]="'game.credits' | t">
@@ -37,15 +59,7 @@
                     }
                 </dd>
             </div>
-            <div class="stat" [title]="'game.agendaPoints' | t">
-                <dt>{{ 'game.agendaPoints' | t }}</dt>
-                <dd><span class="nr-icon nr-agenda" aria-hidden="true"></span>{{ panel.points }} / {{ panel.pointsToWin }}</dd>
-            </div>
             @if (panel.side === 'runner') {
-                <div class="stat" [title]="'game.memory' | t">
-                    <dt>{{ 'game.memory' | t }}</dt>
-                    <dd [class.over]="panel.memoryUsed > panel.memoryLimit"><span class="nr-icon nr-mu" aria-hidden="true"></span>{{ panel.memoryUsed }} / {{ panel.memoryLimit }}</dd>
-                </div>
                 @if (panel.tags > 0) {
                     <div class="stat warn">
                         <dt>{{ 'game.tags' | t }}</dt>
@@ -59,6 +73,11 @@
                 </div>
             }
         </dl>
+        @if (notice(); as n) {
+            @if (n.side === panel.side) {
+                <span class="notice hud-badge" role="status">{{ n.key | t: n.args }}</span>
+            }
+        }
     </div>
 </ng-template>
 
@@ -84,7 +103,7 @@
                             <ng-container *ngTemplateOutlet="pileTpl; context: { $implicit: server.head, label: false }"></ng-container>
                         }
                         @if (server.identity) {
-                            <div class="pile-card">
+                            <div class="pile-card setup-ident" style="--setup-delay: 120ms">
                                 <app-game-card [object]="server.identity"></app-game-card>
                             </div>
                         }
@@ -118,7 +137,14 @@
 <ng-template #runnerTpl>
     <div class="side runner-side">
         <div class="rig">
-            <h3 class="hud-eyebrow">{{ 'game.rig' | t }}</h3>
+            <div class="rig-head">
+                <h3 class="hud-eyebrow">{{ 'game.rig' | t }}</h3>
+                <span class="rig-memory" [class.over]="panels().runner.memoryUsed > panels().runner.memoryLimit" [title]="'game.memory' | t">
+                    <span class="rig-memory-label">{{ 'game.memory' | t }}</span>
+                    <span class="nr-icon nr-mu" aria-hidden="true"></span>
+                    <span class="rig-memory-value">{{ panels().runner.memoryUsed }} / {{ panels().runner.memoryLimit }}</span>
+                </span>
+            </div>
             @for (group of rig(); track group.label) {
                 <div class="rig-row">
                     <span class="rig-label hud-eyebrow">{{ group.label | t }}</span>
@@ -133,7 +159,7 @@
         <div class="runner-bottom">
             <div class="runner-piles">
                 @if (runnerIdentity(); as identity) {
-                    <div class="pile">
+                    <div class="pile setup-ident" style="--setup-delay: 120ms">
                         <div class="pile-card">
                             <app-game-card [object]="identity"></app-game-card>
                         </div>
@@ -157,11 +183,13 @@
         <div class="tucked" [class.raise]="side === viewer()" [attr.aria-label]="'game.hand' | t">
             @if (side === viewer()) {
                 @for (card of hand(); track card.objectId) {
-                    <app-game-card [object]="card"></app-game-card>
+                    <app-game-card [object]="card" [attr.data-hand]="card.objectId" [class.entering]="isEntering('c' + card.objectId)"
+                        [class.settle]="isSettled('c' + card.objectId)"></app-game-card>
                 }
             } @else {
                 @for (card of handBacks(side); track $index) {
-                    <app-card-back [side]="side"></app-card-back>
+                    <app-card-back [side]="side" [attr.data-hand-opp]="side + ':' + $index"
+                        [class.entering]="isEntering('o' + side + $index)" [class.settle]="isSettled('o' + side + $index)"></app-card-back>
                 }
             }
         </div>
@@ -176,9 +204,12 @@
         <div class="tucked raise">
             @for (card of scored(side); track card.objectId) {
                 <app-game-card [object]="card"></app-game-card>
-            } @empty {
-                <app-ui-badge [label]="'game.noAgendasYet' | t"></app-ui-badge>
             }
+            <!-- the agenda points: always there, over the agendas scored (or alone while there are none) -->
+            <span class="points hud-panel is-quiet is-raised" [title]="'game.agendaPoints' | t">
+                <span class="nr-icon nr-agenda" aria-hidden="true"></span>
+                <span class="hud-num">{{ panelOf(side).points }} / {{ panelOf(side).pointsToWin }}</span>
+            </span>
         </div>
     </div>
 </ng-template>
@@ -187,24 +218,48 @@
      reading. The card under the pointer floats over the *other* half, near the seam, so it never
      covers the card it shows. The run itself is drawn on the Corp's servers (a mark on the ice the
      Runner is at). The turn and the run are told by `app-game-status`, in the app header. -->
-<div class="board">
+<div class="board" [attr.data-stage]="stage()">
+    <!-- Each half is a window onto two panes stacked one over the other: the presentation of the player
+         and the play area. At the start the presentation is showing; the start button (middle of the
+         screen) slides the Runner's up and the Corp's down, dragging the play area into view behind
+         them. -->
     <section class="half hud-panel is-quiet corp-half">
-        <ng-container *ngTemplateOutlet="corpTpl"></ng-container>
-        <div class="bottom">
-            <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'corp' }"></ng-container>
-            <ng-container *ngTemplateOutlet="scoreTpl; context: { $implicit: 'corp' }"></ng-container>
+        <div class="viewport">
+            <div class="slider" [class.is-open]="!presenting()">
+                <app-game-presentation class="pane" [view]="view()" side="corp" [profile]="players().corp ?? null" [attr.inert]="presenting() ? null : ''"></app-game-presentation>
+                <div class="pane play" [attr.inert]="presenting() ? '' : null">
+                    <ng-container *ngTemplateOutlet="corpTpl"></ng-container>
+                    <div class="bottom">
+                        <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'corp' }"></ng-container>
+                        <ng-container *ngTemplateOutlet="scoreTpl; context: { $implicit: 'corp' }"></ng-container>
+                    </div>
+                    <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().corp }"></ng-container>
+                </div>
+            </div>
         </div>
-        <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().corp }"></ng-container>
     </section>
 
     <section class="half hud-panel is-quiet runner-half">
-        <ng-container *ngTemplateOutlet="runnerTpl"></ng-container>
-        <div class="bottom">
-            <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'runner' }"></ng-container>
-            <ng-container *ngTemplateOutlet="scoreTpl; context: { $implicit: 'runner' }"></ng-container>
+        <div class="viewport">
+            <div class="slider" [class.is-open]="!presenting()" (transitionend)="onSlid($event)">
+                <app-game-presentation class="pane" [view]="view()" side="runner" [profile]="players().runner ?? null" [attr.inert]="presenting() ? null : ''"></app-game-presentation>
+                <div class="pane play" [attr.inert]="presenting() ? '' : null">
+                    <ng-container *ngTemplateOutlet="runnerTpl"></ng-container>
+                    <div class="bottom">
+                        <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'runner' }"></ng-container>
+                        <ng-container *ngTemplateOutlet="scoreTpl; context: { $implicit: 'runner' }"></ng-container>
+                    </div>
+                    <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().runner }"></ng-container>
+                </div>
+            </div>
         </div>
-        <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().runner }"></ng-container>
     </section>
+
+    <!-- the start button, in the middle of the screen -->
+    <button type="button" class="start-btn hud-btn is-primary" [class.gone]="!presenting()" [disabled]="!presenting()"
+        [attr.aria-label]="'game.intro.start' | t" [title]="'game.intro.start' | t" (click)="start.emit()">
+        <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
+    </button>
 
     @if (preview(); as card) {
         <div class="preview hud-panel is-quiet is-raised" [class.on-right]="previewOnRight()" aria-hidden="true">
@@ -217,4 +272,47 @@
             }
         </div>
     }
+
+    <!-- cards flying from a deck to the hand (the deal, a draw): over everything, never taking the pointer -->
+    <div class="flyers" aria-hidden="true">
+        @for (f of flyers(); track f.key) {
+            <div class="flyer" [class.no-flip]="!f.face" [style.left.px]="f.left" [style.top.px]="f.top"
+                [style.width.px]="f.width" [style.height.px]="f.height" [style.--dx.px]="f.dx" [style.--dy.px]="f.dy"
+                [style.--s0]="f.scale" [style.--delay.ms]="f.delay" (animationstart)="departed(f)" (animationend)="landed(f)">
+                <div class="flyer-card">
+                    <div class="flyer-face cardback"><app-card-back [side]="f.side"></app-card-back></div>
+                    @if (f.face) {
+                        <div class="flyer-face front"><app-card-image [card]="f.face" size="small" [title]="f.face.title"></app-card-image></div>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- the mulligan: the cards of a hand gather in the middle one over the other and rise out of sight -->
+        @for (l of leavers(); track l.key) {
+            <div class="leaver" [style.left.px]="l.left" [style.top.px]="l.top" [style.width.px]="l.width" [style.height.px]="l.height"
+                [style.--gx.px]="l.gx" [style.--gy.px]="l.gy" [style.--rise.px]="l.rise" [style.--tilt.deg]="l.tilt" [style.z-index]="l.order + 1">
+                <div class="leaver-card">
+                    @if (l.face) {
+                        <app-card-image [card]="l.face" size="small" [title]="l.face.title"></app-card-image>
+                    } @else {
+                        <app-card-back [side]="l.side"></app-card-back>
+                    }
+                </div>
+            </div>
+        }
+
+        <!-- ...and the deck is shuffled: a riffle of backs over it -->
+        @for (sh of shuffles(); track sh.key) {
+            <div class="shuffler" [style.left.px]="sh.left" [style.top.px]="sh.top" [style.width.px]="sh.width" [style.height.px]="sh.height">
+                @for (n of shuffleCards; track n) {
+                    <div class="shuffle-card" [style.--n]="n">
+                        <app-card-back [side]="sh.side"></app-card-back>
+                    </div>
+                }
+                <!-- the deck's counter, again: the shuffle is over the deck and would hide the real one -->
+                <span class="shuffle-badge hud-num">{{ shuffleCount(sh.side) }}</span>
+            </div>
+        }
+    </div>
 </div>

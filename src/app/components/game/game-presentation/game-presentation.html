@@ -1,0 +1,31 @@
+@if (identity(); as id) {
+    <div class="content" [style.--faction]="id.color">
+        <span class="side hud-eyebrow">{{ side() === 'corp' ? 'Corp' : 'Runner' }}</span>
+        <app-card-art class="art" [card]="id.card"></app-card-art>
+        <div class="names">
+            <h2 class="name hud-title">{{ id.name }}</h2>
+            @if (id.subtitle) {
+                <p class="subtitle">{{ id.subtitle }}</p>
+            }
+            <span class="faction">{{ id.card.faction_id | factionLabel }}</span>
+        </div>
+        @if (id.text) {
+            <div class="ability" [innerHTML]="id.text | nrIcons"></div>
+        }
+    </div>
+}
+
+<!-- the profile of who plays this side, fixed at the foot (where the player's bar is in the play area) -->
+@if (profile(); as player) {
+    <div class="profile hud-panel is-quiet is-raised" [class.bot]="player.kind === 'bot'">
+        <span class="avatar" aria-hidden="true">
+            @if (player.avatarUrl) {
+                <img [src]="player.avatarUrl" alt="" referrerpolicy="no-referrer">
+            } @else {
+                <span class="material-symbols-rounded">{{ player.kind === 'bot' ? 'smart_toy' : 'account_circle' }}</span>
+            }
+        </span>
+        <span class="player-name">{{ player.name ?? ('game.guest' | t) }}</span>
+        <app-ui-badge [label]="(you() ? 'game.you' : 'game.opponent') | t" [tone]="you() ? 'accent' : 'neutral'"></app-ui-badge>
+    </div>
+}

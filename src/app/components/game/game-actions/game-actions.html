@@ -1,5 +1,5 @@
 @if (prompt(); as p) {
-    <span class="prompt" [class.mine]="mine()">{{ p.key | t: p.args }}</span>
+    <span class="prompt" [class.mine]="mine() || !!thinking()">{{ p.key | t: p.args }}</span>
 }
 
 @if (mine()) {

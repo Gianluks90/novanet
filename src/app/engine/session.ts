@@ -28,6 +28,11 @@ export interface LocalSessionOptions {
   bots?: Side[];
   /** Decks are not shuffled (first card = top) and nobody mulligans: for tutorials. */
   stacked?: boolean;
+  /**
+   * The bots do not answer by themselves: the caller asks `nextBotCommand()` and applies it with
+   * `submit`, when it likes (to give each decision its time on screen, to animate it first).
+   */
+  pacedBots?: boolean;
 }
 
 /** Small deterministic generator for the bot (separate from the engine's own). */
@@ -59,7 +64,7 @@ export class LocalSession implements GameSession {
       stacked: opts.stacked,
       skipMulligan: opts.stacked,
     });
-    this.runBots([]);
+    if (!opts.pacedBots) this.runBots([]);
   }
 
   get state(): GameState {
@@ -80,9 +85,19 @@ export class LocalSession implements GameSession {
     this.current = r.state;
     this.history.push(command);
     const events = [...r.events];
-    this.runBots(events);
+    if (!this.opts.pacedBots) this.runBots(events);
     for (const l of this.listeners) l(this.current, events);
     return { ok: true, state: this.current, events };
+  }
+
+  /**
+   * With `pacedBots`: the command the bot would give now, or `null` when the pending decision is not a
+   * bot's (or the game is over). Nothing is applied: pass it to `submit`.
+   */
+  nextBotCommand(): Command | null {
+    const s = this.current;
+    if (s.status === 'ended' || !s.pending || !(this.opts.bots ?? []).includes(s.pending.player)) return null;
+    return botCommand(s, this.opts.catalog, this.rand);
   }
 
   subscribe(listener: (state: GameState, events: GameEvent[]) => void): () => void {

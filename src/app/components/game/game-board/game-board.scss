@@ -79,7 +79,6 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
 
     .side {
         flex: 1;
@@ -92,6 +91,87 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+}
+
+// ---- the presentation and the play area: two panes stacked in a slider that is twice the height of its
+// window (the half, edge to edge: the viewport takes back the half's padding, each pane puts it
+// again). The Runner's presentation is above its play area and slides up; the Corp's is below its
+// play area and slides down: each drags the play area into view behind it.
+.viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    margin: calc(var(--space-4) * -1);
+}
+
+.slider {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 200%;
+    display: flex;
+    flex-direction: column;
+    transition: transform 1000ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+
+.pane {
+    height: 50%;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: var(--space-4);
+}
+
+// the play area keeps the layout the half had (the cards scroll, the hand and the bar at the foot)
+.pane.play {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.runner-half .slider {
+    transform: translateY(0);
+
+    &.is-open {
+        transform: translateY(-50%);
+    }
+}
+
+.corp-half .slider {
+    flex-direction: column-reverse;
+    transform: translateY(-50%);
+
+    &.is-open {
+        transform: translateY(0);
+    }
+}
+
+// ---- the start button: a square with two chamfered corners in the middle of the screen
+.start-btn {
+    --cut: 16px;
+
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    z-index: 6;
+    width: 5.5rem;
+    height: 5.5rem;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out);
+
+    .material-symbols-rounded {
+        font-size: 3.25rem;
+        font-variation-settings: 'FILL' 1;
+    }
+
+    // once pressed it goes away
+    &.gone {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.5);
+        pointer-events: none;
+    }
 }
 
 // ---- a player's panel: a bar
@@ -392,6 +472,40 @@
 
 .score-area {
     flex-shrink: 0;
+
+    // room for the counter even when there are no agendas yet
+    .tucked {
+        min-width: 7.5rem;
+    }
+}
+
+// the agenda points, in the middle of their space (the visible part of the agendas scored); alone,
+// there, until there is one
+.points {
+    --cut: 8px;
+
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    pointer-events: none;
+
+    .nr-icon {
+        width: 1.1rem;
+        height: 1.1rem;
+        background-color: var(--accent-color);
+    }
+
+    .hud-num {
+        font-size: var(--font-size-lead);
+        text-shadow: none;
+        white-space: nowrap;
+    }
 }
 
 // ---- the Runner's rig, a row per type; under it the piles and the stolen agendas
@@ -400,8 +514,43 @@
     flex-direction: column;
     gap: var(--space-2);
 
-    > .hud-eyebrow {
+    // RIG at the left, the memory at the right: it is here that it matters
+    .rig-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-4);
         margin-bottom: var(--space-1);
+    }
+
+    .rig-memory {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-family: var(--font-display);
+        font-weight: var(--font-weight-bold);
+
+        .rig-memory-label {
+            color: var(--fg-color-muted);
+            font-size: var(--font-size-label);
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+        }
+
+        .nr-icon {
+            width: 1.1rem;
+            height: 1.1rem;
+            background-color: var(--accent-color);
+        }
+
+        .rig-memory-value {
+            font-size: var(--font-size-body);
+        }
+
+        // more programs than memory: the player has to trash one
+        &.over .rig-memory-value {
+            color: var(--error-color);
+        }
     }
 
     // a row per type: the name at the left, the cards in one line beside it. A row with nothing in
@@ -492,5 +641,424 @@
     &.raise app-game-card:hover {
         transform: translateY(calc(var(--card-h) * -0.22));
         z-index: 1;
+    }
+}
+
+// ---- the setup. The cards of each deck (R&D, the stack) fall one after the other onto its spot, each at
+// a slight angle (appearing straight, tilting in the air, straightening on landing), and build the pile; the pile's own card shows once the first one has landed and
+// the count pops in when the last has. The identities drop in as one card, at the same time. Before
+// the setup (presenting, opening) none of it is there; in `play` there is nothing special. (They
+// start a couple of card heights above their spot.) The timings are tied to SETUP_MS.
+.board[data-stage='presenting'],
+.board[data-stage='opening'] {
+    .setup-item .pile-card > .pile-back,
+    .setup-badge,
+    .setup-ident {
+        opacity: 0;
+    }
+}
+
+.board[data-stage='setup'] {
+    // the pile itself, under the cards that are falling: it appears with the first one that lands
+    .setup-item .pile-card > .pile-back {
+        animation: setup-show 1ms linear 450ms both;
+    }
+
+    // the counter is there from the start, at 0, and counts up as the cards land; it must stay over the
+    // falling cards (their layer is at 4, the badge's usual 1 would put it underneath)
+    .setup-badge {
+        z-index: 5;
+        animation: setup-pop var(--duration-base) var(--ease-out) both;
+    }
+
+    .setup-ident {
+        position: relative;
+        z-index: 4;
+        animation: setup-drop 900ms cubic-bezier(0.3, 0, 0.2, 1) var(--setup-delay, 0ms) both;
+    }
+}
+
+// The deck's counter: a number that is animated (a registered integer, see `@property --count-n` in
+// styles.scss) and shown through a CSS counter, so it can go from 0 to the count in as many steps as
+// there are falling cards, each step as one lands: the first lands at 450ms (the animation starts
+// one interval earlier), then one every 55ms. Tied to FALLING_CARDS and the stagger of
+// `.falling-card`.
+.count-up {
+    animation: count-up 770ms steps(14, jump-end) 395ms both;
+
+    &::before {
+        counter-reset: pile-count var(--count-n);
+        content: counter(pile-count);
+    }
+}
+
+@keyframes count-up {
+    from {
+        --count-n: 0;
+    }
+
+    to {
+        --count-n: var(--target);
+    }
+}
+
+// the layer of falling cards sits over the pile, exactly as big as it
+.setup-fall {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    // its own stacking context: the cards are ordered among themselves only
+    isolation: isolate;
+    pointer-events: none;
+}
+
+.falling-card {
+    position: absolute;
+    inset: 0;
+    // each card above the one before it, so a card never slips under the pile it is landing on
+    z-index: calc(var(--i) + 1);
+    --fall: calc(var(--card-h) * -2.5);
+    // the fall (a card after the other); then, once every card has landed and the untidy pile has been
+    // seen for a moment, all of them straighten at the same time (`forwards`: nothing before its start)
+    animation:
+        setup-fall 450ms cubic-bezier(0.45, 0, 0.85, 0.55) calc(var(--i) * 55ms) both,
+        setup-straighten 140ms ease-out 1900ms forwards;
+
+    .pile-back {
+        width: 100%;
+        height: 100%;
+    }
+}
+
+// A card appears straight at the start of its fall, tilts as it comes down (the angle grows with the
+// fall) and lands tilted, staying so.
+@keyframes setup-fall {
+    0% {
+        opacity: 0;
+        transform: translateY(var(--fall)) rotate(0deg);
+    }
+
+    3% {
+        opacity: 1;
+        transform: translateY(var(--fall)) rotate(0deg);
+    }
+
+    100% {
+        opacity: 1;
+        transform: translateY(0) rotate(var(--tilt, 0deg));
+    }
+}
+
+// ...and then they all straighten at once.
+@keyframes setup-straighten {
+    from {
+        transform: translateY(0) rotate(var(--tilt, 0deg));
+    }
+
+    to {
+        transform: none;
+    }
+}
+
+@keyframes setup-show {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes setup-drop {
+    from {
+        opacity: 0;
+        transform: translateY(calc(var(--card-h) * -2.5));
+    }
+
+    35% {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes setup-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// ---- cards entering a hand (the deal, a draw): they fly from the deck, turning on a vertical axis from
+// the back to the face (the opponent's stay backs), and stop with the whole card above the bar to be
+// read; then the real card of the hand shows there and settles behind the bar. The real card is
+// hidden while its flyer is in the air. (`.flyers` is over everything and takes no pointer.)
+.flyers {
+    position: absolute;
+    inset: 0;
+    z-index: 8;
+    pointer-events: none;
+}
+
+.flyer {
+    position: absolute;
+    perspective: 900px;
+}
+
+.flyer-card {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    --flip: 180deg;
+    animation: hand-fly 650ms cubic-bezier(0.25, 0.1, 0.25, 1) var(--delay, 0ms) both;
+}
+
+.flyer-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 6px;
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+
+    app-card-back,
+    app-card-image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        --card-image-radius: 6px;
+    }
+
+    // seen at 180 degrees: its back is turned to us
+    &.cardback {
+        transform: rotateY(180deg);
+    }
+}
+
+// the opponent's: no turning, the back shows all the way
+.flyer.no-flip {
+    .flyer-card {
+        --flip: 0deg;
+    }
+
+    .flyer-face.cardback {
+        transform: none;
+    }
+}
+
+@keyframes hand-fly {
+    0% {
+        transform: translate(var(--dx), var(--dy)) scale(var(--s0, 1)) rotateY(var(--flip));
+    }
+
+    50% {
+        transform: translate(calc(var(--dx) * 0.5), calc(var(--dy) * 0.5 - 2.5rem)) scale(1.08)
+            rotateY(calc(var(--flip) * 0.5));
+    }
+
+    100% {
+        transform: none;
+    }
+}
+
+.tucked {
+    .entering {
+        visibility: hidden;
+    }
+
+    // behind the bar from just above it, after a short pause
+    .settle {
+        animation: hand-settle 260ms ease-in 320ms backwards;
+    }
+}
+
+@keyframes hand-settle {
+    from {
+        transform: translateY(calc(var(--card-h) * -0.3));
+    }
+
+    to {
+        transform: none;
+    }
+}
+
+// ---- the mulligan: the hand gathers one card over the other in the middle and rises out of sight; then
+// the deck is shuffled with a riffle (two halves of backs that slide apart and fan back together, twice).
+.leaver {
+    position: absolute;
+}
+
+.leaver-card {
+    width: 100%;
+    height: 100%;
+    animation: hand-leave 1000ms ease-in-out both;
+
+    app-card-image,
+    app-card-back {
+        display: block;
+        width: 100%;
+        height: 100%;
+        --card-image-radius: 6px;
+        border-radius: 6px;
+    }
+}
+
+@keyframes hand-leave {
+    0% {
+        transform: none;
+        opacity: 1;
+    }
+
+    40%,
+    55% {
+        transform: translate(var(--gx), var(--gy)) rotate(var(--tilt));
+        opacity: 1;
+    }
+
+    100% {
+        transform: translate(var(--gx), calc(var(--gy) + var(--rise))) rotate(var(--tilt));
+        opacity: 0;
+    }
+}
+
+.shuffler {
+    position: absolute;
+}
+
+// the counter of the deck, over the shuffle (the same look as `.pile-badge`, above the cards that move)
+.shuffle-badge {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    z-index: 100;
+    min-width: 1.5rem;
+    padding: 0 var(--space-1);
+    background: var(--panel-bg);
+    border: 1px solid var(--accent-color);
+    font-size: var(--font-size-secondary);
+    text-align: center;
+    text-shadow: none;
+}
+
+// a vertical shuffle that takes no room: a few backs in a stack, and from the back one after the other
+// each slides up out of the stack, goes over its front (the z-index jumps) and slides down onto it
+.shuffle-card {
+    position: absolute;
+    inset: 0;
+    z-index: calc(var(--n) + 1);
+    animation: deck-pull 420ms ease-in-out calc(var(--n) * 130ms) both;
+
+    app-card-back {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 6px;
+    }
+}
+
+@keyframes deck-pull {
+    0% {
+        transform: none;
+        z-index: calc(var(--n) + 1);
+    }
+
+    35% {
+        transform: translateY(-45%);
+        z-index: calc(var(--n) + 1);
+    }
+
+    36% {
+        transform: translateY(-45%);
+        z-index: calc(var(--n) + 20);
+    }
+
+    75%,
+    100% {
+        transform: none;
+        z-index: calc(var(--n) + 20);
+    }
+}
+
+// ---- the bot deciding: three dots in the tab of its bar, the tab breathing; and what it decided, a
+// badge in the bar for a moment
+.player-panel.is-thinking .hud-tab {
+    animation: think-breathe 1s ease-in-out infinite alternate;
+}
+
+.hud-tab .dots {
+    // always there, so the tab keeps its size; only visible while someone is deciding
+    display: inline-flex;
+    gap: 2px;
+    margin-left: var(--space-1);
+    visibility: hidden;
+
+    &.on {
+        visibility: visible;
+    }
+
+    i {
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+        background: currentColor;
+        animation: think-dot 1s ease-in-out infinite;
+
+        &:nth-child(2) {
+            animation-delay: 0.15s;
+        }
+
+        &:nth-child(3) {
+            animation-delay: 0.3s;
+        }
+    }
+}
+
+.player-panel .notice {
+    margin-left: auto;
+    flex-shrink: 0;
+    white-space: nowrap;
+    animation: notice-in var(--duration-base) var(--ease-out) both;
+}
+
+@keyframes think-dot {
+    0%,
+    80%,
+    100% {
+        opacity: 0.25;
+    }
+
+    40% {
+        opacity: 1;
+    }
+}
+
+@keyframes think-breathe {
+    from {
+        opacity: 1;
+    }
+
+    to {
+        opacity: 0.55;
+    }
+}
+
+@keyframes notice-in {
+    from {
+        opacity: 0;
+        transform: translateX(12px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
     }
 }

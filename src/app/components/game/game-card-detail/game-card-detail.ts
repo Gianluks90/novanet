@@ -11,6 +11,7 @@ import { CardTranslationService } from '../../../services/card-translation-servi
 import { UiBadge } from '../../../ui';
 import { CardArt } from '../../card-art/card-art';
 import { COUNTERS } from '../game-card/game-card';
+import { identityNames } from '../game-cards';
 
 /** One printed number of a card, as a tile: what it is called, its value and the game's icon for it. */
 interface Stat {
@@ -68,11 +69,9 @@ export class GameCardDetail {
   /** Identities are named "Name: Subtitle". */
   public names = computed(() => {
     const title = this.translation()?.title || this.card().title;
-    if (!this.card().card_type_id.endsWith('_identity')) return { name: title, subtitle: '' };
-    const colon = title.indexOf(':');
-    return colon < 0
-      ? { name: title, subtitle: '' }
-      : { name: title.slice(0, colon).trim(), subtitle: title.slice(colon + 1).trim() };
+    return this.card().card_type_id.endsWith('_identity')
+      ? identityNames(title)
+      : { name: title, subtitle: '' };
   });
 
   /**

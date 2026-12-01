@@ -2,7 +2,9 @@
      card; the board has the whole page. -->
 <ng-template appHeaderSlot>
     <app-game-status [view]="view()"></app-game-status>
-    <app-game-actions [view]="view()" [legal]="legal()" (command)="submit($event)"></app-game-actions>
+    @if (stage() === 'play') {
+        <app-game-actions [view]="view()" [legal]="legal()" [thinking]="thinkingName()" (command)="submit($event)"></app-game-actions>
+    }
     <div class="game-menu">
         <select [value]="side()" [attr.aria-label]="'game.playAs' | t" (change)="changeSide($any($event.target))">
             <option value="runner">Runner</option>
@@ -12,4 +14,5 @@
     </div>
 </ng-template>
 
-<app-game-board [view]="view()" [legal]="legal()" (command)="submit($event)"></app-game-board>
+<app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="true" [thinking]="thinking()" [notice]="notice()" (start)="stage.set('opening')"
+    (opened)="stage.set('setup')" (setupDone)="stage.set('deal')" (dealt)="onDealt()" (command)="submit($event)"></app-game-board>

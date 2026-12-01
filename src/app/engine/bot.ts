@@ -89,8 +89,13 @@ export function botCommand(s: GameState, cat: Catalog, rand: () => number): Comm
   const first = (type: Command['type']) => legal.filter((c) => c.type === type);
 
   switch (s.pending.kind) {
-    case 'mulligan':
-      return legal.find((c) => c.type === 'mulligan' && c.keep) ?? legal[0];
+    case 'mulligan': {
+      // The Corp sends back a hand without any ICE (it cannot protect anything); everything else is kept.
+      const side = s.pending.player;
+      const hasIce = zone(s, side === 'corp' ? Z.hq : Z.grip).some((id) => data(s, cat, id).type === 'ice');
+      const keep = side !== 'corp' || hasIce;
+      return legal.find((c) => c.type === 'mulligan' && c.keep === keep) ?? legal[0];
+    }
     case 'choice': {
       const best = Math.max(...legal.map((c) => (c.type === 'choose' ? rank(c.value) : -99)));
       return pick(legal.filter((c) => c.type === 'choose' && rank(c.value) === best));

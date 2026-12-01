@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { SYSTEM_GATEWAY_CATALOG } from '../../../engine/cards';
 import {
   CLICKS,
@@ -10,6 +10,7 @@ import {
   strengthOf,
 } from '../../../engine/engine';
 import { CardObject, Catalog, Command, GameState, Side, other } from '../../../engine/types';
+import { Card } from '../../../models/card';
 import { PlayerView } from '../../../engine/view';
 import {
   Z,
@@ -22,13 +23,88 @@ import {
 import { TranslatePipe } from '../../../i18n/translate-pipe';
 import { TranslationKey } from '../../../i18n/en';
 import { CardBack } from '../../card-back/card-back';
-import { UiBadge } from '../../../ui';
 import { CardImage } from '../../card-image/card-image';
 import { GameCard } from '../game-card/game-card';
+import { GamePresentation } from '../game-presentation/game-presentation';
 import { GameCardDetail } from '../game-card-detail/game-card-detail';
 import { gameCard } from '../game-cards';
 import { GameInteraction } from '../game-interaction';
+import { GamePlayer } from '../game-player';
 import { GamePreview } from '../game-preview';
+
+/** The stages of the start of a game (see `GameBoard.stage`). */
+export type GameStage = 'presenting' | 'opening' | 'setup' | 'deal' | 'play';
+
+/**
+ * How long the setup takes (ms): the cards fall (the last lands at ~1.2s), the untidy piles are seen
+ * for a moment and then straighten (at 1.9s, 140ms). Keep in step with the CSS.
+ */
+const SETUP_MS = 2100;
+
+/** Time between the cards of a deal or a draw leaving the deck (ms). */
+const DEAL_STAGGER_MS = 120;
+
+/** A card on its way from a deck to the hand: where it stops (above the bar, to be read) and where it starts. */
+interface Flyer {
+  key: string;
+  side: Side;
+  /** The face it turns to (a card of the viewer's hand); `null`: it stays a back (the opponent's). */
+  face: Card | null;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Offset of the deck from where it stops, and the deck's size over the card's. */
+  dx: number;
+  dy: number;
+  scale: number;
+  delay: number;
+}
+
+/** A card of a hand, as the deal and the draws know it. */
+interface HandKey {
+  key: string;
+  side: Side;
+  /** For the viewer's cards: the object. */
+  object?: CardObject;
+  /** Position in the hand, for the opponent's (they are only backs). */
+  index: number;
+}
+
+/** The mulligan: the hand gathers and rises (ms), then the deck is shuffled (ms). */
+const MULLIGAN_OUT_MS = 1050;
+const SHUFFLE_MS = 1150;
+
+/** A card of a hand that is leaving: it gathers with the others in the middle and rises out of sight. */
+interface Leaver {
+  key: string;
+  side: Side;
+  face: Card | null;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Offset of the place where they gather (the middle of the hand, with the whole card in view). */
+  gx: number;
+  gy: number;
+  /** How far it rises, and its angle in the heap. */
+  rise: number;
+  tilt: number;
+  order: number;
+}
+
+/** The deck being shuffled: where it is. */
+interface Shuffle {
+  key: string;
+  side: Side;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** How many cards of a deck are seen falling (not all of them: a deck has dozens). */
+const FALLING_CARDS = 14;
 
 /** A pile of cards (deck, discard): how many, and the card on top if it can be shown. */
 interface Pile {
@@ -39,6 +115,8 @@ interface Pile {
   topSideways: boolean;
   /** Side of the card back drawn for the pile. */
   side: Side;
+  /** A deck that drops into place when the game sets up (R&D, the stack). */
+  setup: boolean;
 }
 
 /**
@@ -77,7 +155,7 @@ interface Panel {
  */
 @Component({
   selector: 'app-game-board',
-  imports: [GameCard, GameCardDetail, CardBack, CardImage, UiBadge, TranslatePipe, NgTemplateOutlet],
+  imports: [GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
   providers: [GamePreview, GameInteraction],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
@@ -133,11 +211,116 @@ export class GameBoard {
   public command = output<Command>();
 
   protected interaction = inject(GameInteraction);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+
+  /**
+   * The cards of a hand arrive by flying from their deck: the deal at the start of the game and every
+   * draw after it are the same thing, a card that is in a hand and not yet *known* (shown). Off by
+   * default (the lab shows any moment of a game at once).
+   */
+  public animateHand = input<boolean>(false);
+  /** Cards (by key) that have arrived and are shown. */
+  private known = signal<ReadonlySet<string>>(new Set());
+  /** Cards that have left their deck (their flight has started): the deck's counter has counted them. */
+  private left = signal<ReadonlySet<string>>(new Set());
+  private launched = new Set<string>();
+  protected flyers = signal<Flyer[]>([]);
+  protected leavers = signal<Leaver[]>([]);
+  protected shuffles = signal<Shuffle[]>([]);
+  /** The cards of the hand that are gathering and rising (their real element is hidden meanwhile). */
+  private hiding = signal<ReadonlySet<string>>(new Set());
+  /** The cards of a new hand wait (a mulligan: the old hand leaves and the deck is shuffled first). */
+  private hold = signal(false);
+  /** The cards that a shuffle shows, by number from the back (a few backs, each pulled to the front in turn). */
+  protected readonly shuffleCards = [0, 1, 2, 3, 4, 5];
+
+  /**
+   * Where the start of the game is. `presenting`: the players are shown in their halves and the play
+   * areas are out of sight (the decks and identities not there yet); the start button, in the middle,
+   * sends it to `opening`: the presentations slide away and the play areas in. `setup`: the decks and
+   * the identities drop into place. `play`: the game, as normal (also what the lab uses).
+   */
+  public stage = input<GameStage>('play');
+  protected presenting = computed(() => this.stage() === 'presenting');
+  /** The start button was pressed. */
+  public start = output<void>();
+  /** The play areas have finished sliding into view. */
+  public opened = output<void>();
+  /** The decks and the identities are in place. */
+  public setupDone = output<void>();
+  /** The first hands have been dealt: the game can start asking things. */
+  public dealt = output<void>();
+
+  /** The cards that fall onto a deck when the game sets up, by index (a deck smaller than this has fewer). */
+  protected readonly fallIndexes = Array.from({ length: FALLING_CARDS }, (_, i) => i);
+
+  /** A different, always the same, angle for each falling card (degrees, -12..12). */
+  protected tilt(n: number): string {
+    return `${((n * 37) % 25) - 12}deg`;
+  }
+
+  /** The Runner's half has finished sliding (both go at the same time). */
+  protected onSlid(event: TransitionEvent): void {
+    if (event.target === event.currentTarget && event.propertyName === 'transform' && this.stage() === 'opening') {
+      this.opened.emit();
+    }
+  }
+
+  /** The side that is deciding (the bot taking its time): its bar shows it. */
+  public thinking = input<Side | null>(null);
+  /** What a side has just decided, shown for a moment in its bar. */
+  public notice = input<{ side: Side; key: TranslationKey; args: string[] } | null>(null);
+
+  /** Who plays each side, for the presentation (the profile bar at the foot of each half). */
+  public players = input<Partial<Record<Side, GamePlayer>>>({});
 
   constructor() {
     this.interaction.emit = (c) => this.command.emit(c);
     effect(() => this.interaction.view.set(this.view()));
     effect(() => this.interaction.legal.set(this.legal()));
+    // a new game starts from the presentation: nothing of the last one is known any more (the object ids
+    // are numbered again)
+    effect(() => {
+      if (this.stage() !== 'presenting') return;
+      untracked(() => {
+        this.launched.clear();
+        this.known.set(new Set());
+        this.left.set(new Set());
+        this.flyers.set([]);
+        this.leavers.set([]);
+        this.shuffles.set([]);
+        this.hiding.set(new Set());
+        this.hold.set(false);
+      });
+    });
+    // a card that enters a hand flies in from its deck, once the game is being played (or dealt)
+    effect(() => {
+      const stage = this.stage();
+      const entering = this.entering();
+      if (stage !== 'deal' && stage !== 'play') return;
+      if (this.hold()) return;
+      const fresh = entering.filter((k) => !this.launched.has(k.key));
+      untracked(() => {
+        if (fresh.length > 0) requestAnimationFrame(() => this.launch(fresh));
+        else if (stage === 'deal' && entering.length === 0) this.dealt.emit();
+      });
+    });
+    // the opponent's backs are numbered: when the hand is smaller, the numbers that are gone are free again
+    effect(() => {
+      const count = Math.min(this.panels()[this.opponent()].handCount, 10);
+      untracked(() =>
+        this.known.update((known) => {
+          const keep = [...known].filter((k) => !k.startsWith('o' + this.opponent()) || Number(k.slice(1 + this.opponent().length)) < count);
+          return keep.length === known.size ? known : new Set(keep);
+        }),
+      );
+    });
+    // the setup is CSS animations; this just waits for them
+    effect((onCleanup) => {
+      if (this.stage() !== 'setup') return;
+      const timer = setTimeout(() => this.setupDone.emit(), SETUP_MS);
+      onCleanup(() => clearTimeout(timer));
+    });
   }
 
   public viewer = computed(() => this.view().viewer);
@@ -175,6 +358,8 @@ export class GameBoard {
   public clicksLeft = (panel: Panel) => panel.clicks.filter((c) => c).length;
 
   public panels = computed(() => ({ corp: this.panel('corp'), runner: this.panel('runner') }));
+  /** A side's numbers, for the templates that are given a side. */
+  protected panelOf = (side: Side) => this.panels()[side];
 
   // ---- the Corp's servers
   public servers = computed<Server[]>(() => {
@@ -205,12 +390,13 @@ export class GameBoard {
           top: lastArchived,
           topSideways: !!lastArchived && !lastArchived.faceUp,
           side: 'corp',
+          setup: false,
         },
       },
       {
         ...base('rd', 'game.rd'),
         identity: null,
-        head: { label: 'game.rd', count: this.objectsIn(Z.rd).length, top: null, topSideways: false, side: 'corp' },
+        head: { label: 'game.rd', count: this.objectsIn(Z.rd).length, top: null, topSideways: false, side: 'corp', setup: true },
       },
       // HQ: the identity marks where it is; the Corp's hand is HQ
       { ...base('hq', 'game.hq'), identity: this.identity('corp'), head: null },
@@ -240,8 +426,8 @@ export class GameBoard {
   public runnerPiles = computed<Pile[]>(() => {
     const heap = this.objectsIn(discardZone('runner'));
     return [
-      { label: 'game.stack', count: this.objectsIn(deckZone('runner')).length, top: null, topSideways: false, side: 'runner' },
-      { label: 'game.heap', count: heap.length, top: heap.at(-1) ?? null, topSideways: false, side: 'runner' },
+      { label: 'game.stack', count: this.objectsIn(deckZone('runner')).length, top: null, topSideways: false, side: 'runner', setup: true },
+      { label: 'game.heap', count: heap.length, top: heap.at(-1) ?? null, topSideways: false, side: 'runner', setup: false },
     ];
   });
   public runnerIdentity = computed(() => this.identity('runner'));
@@ -254,6 +440,172 @@ export class GameBoard {
 
   /** The viewer's hand, face up. The opponent's is only a count in their panel. */
   public hand = computed(() => this.objectsIn(handZone(this.viewer())));
+
+  // ---- the deal and the draws
+  /** Every card of both hands, as a key. */
+  private handKeys = computed<HandKey[]>(() => {
+    const viewer = this.viewer();
+    const opponent = this.opponent();
+    const mine = this.hand().map((object, index): HandKey => ({ key: 'c' + object.objectId, side: viewer, object, index }));
+    const theirs = this.handBacks(opponent).map((_, index): HandKey => ({ key: 'o' + opponent + index, side: opponent, index }));
+    return [...mine, ...theirs];
+  });
+  /** The cards in a hand that have not arrived yet (nothing, if the hands are not animated). */
+  private entering = computed(() => (this.animateHand() ? this.handKeys().filter((k) => !this.known().has(k.key)) : []));
+  private enteringKeys = computed(() => new Set(this.entering().map((k) => k.key)));
+  protected isEntering = (key: string) => this.enteringKeys().has(key) || this.hiding().has(key);
+  /** A card that has arrived: it settles behind the bar (a short pause above it first). */
+  protected isSettled = (key: string) => this.animateHand() && this.known().has(key);
+
+  /** The cards of a deck that are still to be dealt (they are in the hand already, but the deck has not given them up). */
+  private undealt = (side: Side) =>
+    this.entering().filter((k) => k.side === side && !this.left().has(k.key)).length;
+  /** The count of a side's deck as it is shown now (for the copy of the counter over a shuffle). */
+  protected shuffleCount(side: Side): number {
+    const pile = side === 'corp' ? this.servers().find((server) => server.id === 'rd')?.head : this.runnerPiles()[0];
+    return pile ? this.deckCount(pile) : 0;
+  }
+
+  /** The count a deck shows: what is in it plus what it is still to deal. */
+  protected deckCount = (pile: Pile) => pile.count + (pile.setup ? this.undealt(pile.side) : 0);
+
+  /**
+   * The mulligan, first part: the cards of a side's hand gather one over the other in the middle of the
+   * hand and rise out of sight. Resolves when they are gone; the new hand (the next state) then waits
+   * (`hold`) for `playShuffle`. Call it *before* giving the engine the command: it animates what is on
+   * the board now.
+   */
+  public playMulliganOut(side: Side): Promise<void> {
+    this.hold.set(true);
+    const board = this.host.querySelector<HTMLElement>('.board');
+    const mine = side === this.viewer();
+    const slots = [
+      ...this.host.querySelectorAll<HTMLElement>(mine ? '[data-hand]' : `[data-hand-opp^="${side}:"]`),
+    ];
+    if (!board || slots.length === 0) return Promise.resolve();
+    const origin = board.getBoundingClientRect();
+    const rects = slots.map((el) => el.getBoundingClientRect());
+    const middle = (Math.min(...rects.map((r) => r.left)) + Math.max(...rects.map((r) => r.right))) / 2;
+    const lift = rects[0].height * 0.3;
+    const keys: string[] = [];
+    const leavers = slots.map((el, i): Leaver => {
+      const r = rects[i];
+      const object = mine ? this.view().objects[Number(el.dataset['hand'])] : undefined;
+      keys.push(mine ? 'c' + el.dataset['hand'] : 'o' + (el.dataset['handOpp'] ?? '').replace(':', ''));
+      return {
+        key: 'l' + side + i,
+        side,
+        face: object ? gameCard(object.cardId) : null,
+        left: r.left - origin.left,
+        top: r.top - origin.top,
+        width: r.width,
+        height: r.height,
+        // they heap up with a little offset each, in the middle of the hand, above the bar
+        gx: middle - (r.left + r.width / 2) + (i - (slots.length - 1) / 2) * 3,
+        gy: -lift - i * 2,
+        rise: -r.height * 3,
+        tilt: ((i * 37) % 9) - 4,
+        order: i,
+      };
+    });
+    if (!mine) {
+      // the opponent's backs are numbered, and their number does not change: forget them, so that the new
+      // hand's backs fly in like any new cards once the deck has been shuffled
+      const forget = (set: ReadonlySet<string>) => new Set([...set].filter((k) => !keys.includes(k)));
+      this.known.update(forget);
+      this.left.update(forget);
+      keys.forEach((k) => this.launched.delete(k));
+    }
+    this.hiding.set(new Set(keys));
+    this.leavers.set(leavers);
+    return new Promise((resolve) =>
+      setTimeout(() => {
+        this.leavers.set([]);
+        resolve();
+      }, MULLIGAN_OUT_MS),
+    );
+  }
+
+  /**
+   * The mulligan, second part: the deck of a side is shuffled (a riffle over it). Resolves when it is
+   * done, and only then do the cards of the new hand fly in. Call it after the engine took the command.
+   */
+  public playShuffle(side: Side): Promise<void> {
+    this.hiding.set(new Set());
+    const board = this.host.querySelector<HTMLElement>('.board');
+    const deck = this.host.querySelector<HTMLElement>(`[data-deck="${side}"]`);
+    if (!board || !deck) {
+      this.hold.set(false);
+      return Promise.resolve();
+    }
+    const origin = board.getBoundingClientRect();
+    const r = deck.getBoundingClientRect();
+    this.shuffles.set([
+      { key: 'shuffle' + side, side, left: r.left - origin.left, top: r.top - origin.top, width: r.width, height: r.height },
+    ]);
+    return new Promise((resolve) =>
+      setTimeout(() => {
+        this.shuffles.set([]);
+        this.hold.set(false);
+        resolve();
+      }, SHUFFLE_MS),
+    );
+  }
+
+  /** Sets cards flying: each from its deck to just above its place in the hand (where it stops to be read). */
+  private launch(cards: HandKey[]): void {
+    const board = this.host.querySelector<HTMLElement>('.board');
+    if (!board) return;
+    const origin = board.getBoundingClientRect();
+    const created: Flyer[] = [];
+    const sideIndex: Record<string, number> = {};
+    for (const card of cards) {
+      this.launched.add(card.key);
+      const slot = this.host.querySelector<HTMLElement>(
+        card.object ? `[data-hand="${card.object.objectId}"]` : `[data-hand-opp="${card.side}:${card.index}"]`,
+      );
+      const deck = this.host.querySelector<HTMLElement>(`[data-deck="${card.side}"]`);
+      if (!slot || !deck) {
+        this.arrive(card.key);
+        continue;
+      }
+      const to = slot.getBoundingClientRect();
+      const from = deck.getBoundingClientRect();
+      // it stops with the whole card in view, over the bar; then it settles behind it
+      const lift = to.height * 0.3;
+      const n = (sideIndex[card.side] = (sideIndex[card.side] ?? -1) + 1);
+      created.push({
+        key: card.key,
+        side: card.side,
+        face: card.object ? gameCard(card.object.cardId) : null,
+        left: to.left - origin.left,
+        top: to.top - origin.top - lift,
+        width: to.width,
+        height: to.height,
+        dx: from.left + from.width / 2 - (to.left + to.width / 2),
+        dy: from.top + from.height / 2 - (to.top - lift + to.height / 2),
+        scale: from.width / to.width,
+        delay: n * DEAL_STAGGER_MS,
+      });
+    }
+    if (created.length > 0) this.flyers.update((all) => [...all, ...created]);
+  }
+
+  /** The flight starts: the deck lets go of the card. */
+  protected departed(flyer: Flyer): void {
+    this.left.update((left) => new Set(left).add(flyer.key));
+  }
+
+  /** The flight ends: the card is shown in the hand (and settles behind the bar). */
+  protected landed(flyer: Flyer): void {
+    this.flyers.update((all) => all.filter((f) => f.key !== flyer.key));
+    this.arrive(flyer.key);
+  }
+
+  private arrive(key: string): void {
+    this.left.update((left) => new Set(left).add(key));
+    this.known.update((known) => new Set(known).add(key));
+  }
 
   // ---- the run, drawn on the Corp's servers
   /** Where the Runner is: the server and the index of the piece of ice from the outermost (`iceCount` = the server). */

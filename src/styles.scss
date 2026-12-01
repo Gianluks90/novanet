@@ -510,3 +510,11 @@ select {
 }
 
 // PROGRESS BAR Override
+// A number that can be animated (the deck counter counting up while the cards fall, see the game
+// board): registered as an integer so it interpolates, and shown through a CSS counter.
+// (`inherits: true` matters: the number is shown by a ::before, which only gets it by inheritance.)
+@property --count-n {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 0;
+}

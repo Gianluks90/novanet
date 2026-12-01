@@ -53,8 +53,13 @@ export class GameActions {
   /** The legal commands of the viewer (empty when it is not their decision). */
   public legal = input<Command[]>([]);
   public command = output<Command>();
+  /** The name of whoever is deciding, when it is the bot taking its time: shown in place of "waiting". */
+  public thinking = input<string | null>(null);
 
-  public prompt = computed(() => this.commands.prompt(this.view()));
+  public prompt = computed<Label | null>(() => {
+    const name = this.thinking();
+    return name ? { key: 'game.prompt.thinking', args: [name] } : this.commands.prompt(this.view());
+  });
   /** It is the viewer's turn to decide (else the prompt only says to wait). */
   public mine = computed(() => this.legal().length > 0);
 

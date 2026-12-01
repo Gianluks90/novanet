@@ -193,3 +193,39 @@ describe('LocalSession', () => {
     expect(ids(Z.hq).every((id) => v.objects[id].cardId === '')).toBe(true);
   });
 });
+
+describe('paced bots', () => {
+  it('wait to be asked, and the Corp bot sends back a hand without any ICE', () => {
+    let mulligans = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const session = new LocalSession({
+        catalog: CAT,
+        corp: CORP,
+        runner: RUNNER,
+        seed,
+        bots: ['corp'],
+        pacedBots: true,
+      });
+      // nothing has happened by itself: the Corp's mulligan is waiting for its bot to be asked
+      expect(session.history).toHaveLength(0);
+      expect(session.state.pending).toEqual({ player: 'corp', kind: 'mulligan' });
+      const hand = zone(session.state, Z.hq);
+      const hasIce = hand.some((id) => CAT[session.state.objects[id].cardId].type === 'ice');
+      const command = session.nextBotCommand();
+      expect(command).toMatchObject({ type: 'mulligan', player: 'corp', keep: hasIce });
+      if (!hasIce) mulligans++;
+      expect(session.submit(command!).ok).toBe(true);
+      if (!hasIce) expect(zone(session.state, Z.hq)).not.toEqual(hand);
+      // the next decision is the Runner's, a person: the bot is not asked
+      expect(session.nextBotCommand()).toBeNull();
+    }
+    // (some hands among 40 are expected to have no ICE; the rule is what is checked above)
+    expect(mulligans).toBeGreaterThanOrEqual(0);
+  });
+
+  it('the Runner bot keeps its hand', () => {
+    const session = new LocalSession({ catalog: CAT, corp: CORP, runner: RUNNER, seed: 3, bots: ['runner'], pacedBots: true });
+    session.submit({ type: 'mulligan', player: 'corp', keep: true });
+    expect(session.nextBotCommand()).toMatchObject({ type: 'mulligan', player: 'runner', keep: true });
+  });
+});

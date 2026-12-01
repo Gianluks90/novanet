@@ -1,0 +1,146 @@
+@use '../../../../styles/hud-mixins' as hud;
+
+// Fills the half it is in: the identity centered, the profile of the player fixed at the foot. The
+// art's outline takes the faction's color; the content rises in when the page appears (the global
+// reduced-motion rule makes it instant). The identity keeps clear of the seam, where the start button
+// sits.
+:host {
+    display: flex;
+    flex-direction: column;
+    container-type: size;
+}
+
+.content {
+    --card-art-color: var(--faction);
+    // the art is as big as the height allows, up to a limit
+    --art: min(16rem, 30cqh);
+
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-4);
+    align-self: center;
+    max-width: 30rem;
+    padding-inline: 3rem;
+    text-align: center;
+    animation: presentation-rise 800ms var(--ease-out) 150ms both;
+}
+
+.side {
+    letter-spacing: 0.24em;
+}
+
+.art {
+    width: var(--art);
+}
+
+.names {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.name {
+    overflow-wrap: anywhere;
+}
+
+.subtitle {
+    margin: 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--accent-color);
+    color: var(--accent-color);
+    font-size: var(--font-size-lead);
+    font-style: italic;
+}
+
+.faction {
+    color: var(--fg-color-muted);
+    font-family: var(--font-display);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.ability {
+    max-width: 26rem;
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-secondary);
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-line;
+}
+
+@keyframes presentation-rise {
+    from {
+        opacity: 0;
+        transform: translateY(24px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// ---- the profile: the same kind of bar as the player's in the play area
+.profile {
+    --cut: 10px;
+
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3) var(--space-5);
+    animation: presentation-rise 800ms var(--ease-out) 350ms both;
+
+    .player-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-family: var(--font-display);
+        font-size: var(--font-size-lead);
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+    }
+}
+
+// a small square with two chamfered corners around the picture or the icon
+.avatar {
+    --cut: 8px;
+
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    background: var(--accent-color);
+    @include hud.shape(var(--cut), var(--cut));
+
+    img,
+    .material-symbols-rounded {
+        grid-area: 1 / 1;
+        width: calc(100% - 2px);
+        height: calc(100% - 2px);
+        background: var(--panel-bg-raised);
+        @include hud.shape(calc(var(--cut) - 0.586px), calc(var(--cut) - 0.586px));
+    }
+
+    img {
+        object-fit: cover;
+    }
+
+    .material-symbols-rounded {
+        display: grid;
+        place-items: center;
+        color: var(--accent-color);
+        font-size: 1.75rem;
+    }
+}
