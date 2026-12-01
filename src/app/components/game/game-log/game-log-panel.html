@@ -1,0 +1,47 @@
+<!-- a click outside the panel closes it -->
+<div class="backdrop" (click)="closed.emit()"></div>
+
+<aside class="log hud-panel is-raised" [attr.aria-label]="'game.log.title' | t">
+    <span class="hud-tab">
+        {{ 'game.log.title' | t }}
+        <button type="button" class="tab-close" [attr.aria-label]="'game.log.close' | t" [title]="'game.log.close' | t"
+            (click)="closed.emit()">
+            <span class="material-symbols-rounded" aria-hidden="true">close</span>
+        </button>
+    </span>
+    <div class="tools">
+        <app-ui-toggle label="game.log.showHidden" [(value)]="reveal"></app-ui-toggle>
+        <app-ui-icon-button icon="delete_sweep" size="sm" [label]="'game.log.clear' | t" (click)="clear()"></app-ui-icon-button>
+    </div>
+    <div class="list" #list>
+        @for (row of rows(); track row.entry.id) {
+            @if (row.newTurn && row.entry.turn > 0) {
+                <div class="turn-head hud-eyebrow">{{ 'game.turn' | t: [row.entry.turn] }}</div>
+            }
+            <div class="row" [class.corp]="row.entry.side === 'corp'" [class.runner]="row.entry.side === 'runner'">
+                <span class="who">{{ row.entry.side === 'corp' ? 'Corp' : row.entry.side === 'runner' ? 'Runner' : '·' }}</span>
+                <span class="what">
+                    @for (part of row.parts; track $index) {
+                        @if (part.card; as c) {
+                            <span class="card" [class.secret]="c.secret" tabindex="0" (mouseenter)="hover(c.cardId, $event)"
+                                (mouseleave)="hover(null)" (focus)="hover(c.cardId, $event)" (blur)="hover(null)">[ {{ c.name }} ]</span>
+                        } @else {
+                            {{ part.text }}
+                        }
+                    }
+                </span>
+                <span class="at">{{ time(row.entry.at) }}</span>
+            </div>
+        } @empty {
+            <p class="empty">{{ 'game.log.empty' | t }}</p>
+        }
+    </div>
+</aside>
+
+@if (hovered(); as h) {
+    <!-- the card's detail, as in the game, beside the panel -->
+    <div class="detail hud-panel is-quiet is-raised" #detail aria-hidden="true">
+        <span class="hud-tab">{{ 'game.detail' | t }}</span>
+        <app-game-card-detail [card]="h.card"></app-game-card-detail>
+    </div>
+}

@@ -10,6 +10,7 @@
             <option value="runner">Runner</option>
             <option value="corp">Corp</option>
         </select>
+        <app-ui-icon-button icon="history" [label]="'game.log.title' | t" [active]="logOpen()" (click)="logOpen.set(!logOpen())"></app-ui-icon-button>
         <app-ui-icon-button icon="restart_alt" [label]="'game.newGame' | t" (click)="restart()"></app-ui-icon-button>
     </div>
 </ng-template>
@@ -22,5 +23,9 @@
 }
 
 @if (pointsBanner(); as p) {
-    <app-game-points-banner [mine]="p.mine" [from]="p.from" [to]="p.to"></app-game-points-banner>
+    <app-game-points-banner [mine]="p.mine" [from]="p.from" [to]="p.to" [stolen]="p.stolen"></app-game-points-banner>
+}
+
+@if (logOpen()) {
+    <app-game-log-panel (closed)="logOpen.set(false)"></app-game-log-panel>
 }

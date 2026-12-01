@@ -1,0 +1,146 @@
+// A drawer over the right of the page, under the header; the card detail floats to its left.
+:host {
+    --log-width: min(30rem, 92vw);
+}
+
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: color-mix(in srgb, black 60%, transparent);
+    animation: log-backdrop 200ms var(--ease-out) both;
+}
+
+@keyframes log-backdrop {
+    from {
+        opacity: 0;
+    }
+}
+
+// the close button, in the label on the top edge
+.tab-close {
+    display: inline-flex;
+    align-items: center;
+    margin-left: var(--space-2);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+
+    .material-symbols-rounded {
+        font-size: 1.1rem;
+    }
+
+    &:hover {
+        opacity: 0.7;
+    }
+}
+
+.log {
+    --cut: 14px;
+
+    position: fixed;
+    top: calc(var(--header-height, 4rem) + var(--space-3));
+    right: var(--space-3);
+    bottom: var(--space-3);
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: var(--log-width);
+    padding: var(--space-5) var(--space-3) var(--space-3);
+}
+
+.tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.turn-head {
+    margin-top: var(--space-3);
+    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border-muted);
+}
+
+.row {
+    display: grid;
+    grid-template-columns: 3.6rem minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    align-items: baseline;
+    padding: 1px var(--space-1);
+    font-size: var(--font-size-secondary);
+    line-height: 1.4;
+
+    &:hover {
+        background: var(--surface-hover);
+    }
+}
+
+.who {
+    color: var(--fg-color-muted);
+    font-family: var(--font-display);
+    font-size: var(--font-size-label);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.corp .who {
+    color: var(--error-color);
+}
+
+.runner .who {
+    color: var(--accent-color);
+}
+
+.at {
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-label);
+}
+
+.card {
+    color: var(--accent-color);
+    cursor: help;
+    white-space: nowrap;
+
+    // a hidden card shown because the switch is on
+    &.secret {
+        text-decoration: underline dashed;
+    }
+
+    &:focus-visible {
+        outline: 2px solid var(--accent-color);
+        outline-offset: 1px;
+    }
+}
+
+.empty {
+    color: var(--fg-color-muted);
+    text-align: center;
+}
+
+.detail {
+    --cut: 14px;
+
+    position: fixed;
+    z-index: 41;
+    right: calc(var(--log-width) + var(--space-5));
+    width: clamp(260px, 22vw, 340px);
+    max-height: calc(100vh - 6rem);
+    padding: var(--space-5) var(--space-3) var(--space-3);
+    overflow: hidden;
+    pointer-events: none;
+    // shown once it has been placed level with the line (see `hover`)
+    visibility: hidden;
+}

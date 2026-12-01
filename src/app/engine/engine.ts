@@ -730,6 +730,7 @@ function execute(s: GameState, cat: Catalog, c: Command, events: GameEvent[]): v
         player: 'corp',
         objectId: c.objectId,
         cardId: obj(s, c.objectId).cardId,
+        amount: cost,
       });
       return;
     }
@@ -870,6 +871,7 @@ function doInstall(
       const t = data(s, cat, id).type;
       if (t === 'agenda' || t === 'asset') {
         // Keeps its faceup/facedown status in Archives (CR 8.5.7).
+        events.push({ type: 'trash', player: 'corp', objectId: id, cardId: obj(s, id).cardId, server, detail: 'replaced' });
         discardObject(s, id, obj(s, id).faceUp);
       }
     }
@@ -1079,7 +1081,7 @@ function makeContext(
       const cost = opts?.ignoreCost ? undefined : rezCost(s, cat, id);
       if (cost !== undefined) pay(s, 'corp', cost);
       obj(s, id).faceUp = true;
-      events.push({ type: 'rez', player: 'corp', objectId: id, cardId: obj(s, id).cardId });
+      events.push({ type: 'rez', player: 'corp', objectId: id, cardId: obj(s, id).cardId, amount: cost });
     },
     derez: (id) => {
       obj(s, id).faceUp = false;
@@ -1151,6 +1153,18 @@ function runEffects(s: GameState, cat: Catalog, events: GameEvent[]): boolean {
   while (s.effects.length > 0) {
     const eff = s.effects[0];
     const steps = stepsOf(eff);
+    // an ice's subroutine starting to resolve is an event of its own (said once, even if it pauses for a choice)
+    if (eff.kind === 'subroutine' && !('said' in eff.vars)) {
+      eff.vars['said'] = 1;
+      events.push({
+        type: 'subroutine',
+        player: 'corp',
+        objectId: eff.source,
+        cardId: eff.cardId,
+        amount: Number(eff.key) + 1,
+        detail: getDefinition(eff.cardId).subroutines?.[Number(eff.key)]?.text,
+      });
+    }
     while (eff.step < steps.length) {
       const paused: { choice: GameState['choice'] } = { choice: null };
       steps[eff.step](makeContext(s, cat, events, eff, paused));

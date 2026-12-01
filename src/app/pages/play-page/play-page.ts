@@ -5,6 +5,9 @@ import { GameActions } from '../../components/game/game-actions/game-actions';
 import { GameBoard, GameNotice, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
 import { BreachShown } from '../../components/game/game-breach/game-breach';
+import { GameLog } from '../../components/game/game-log/game-log';
+import { describeEvents } from '../../components/game/game-log/game-log-events';
+import { GameLogPanel } from '../../components/game/game-log/game-log-panel';
 import { GamePointsBanner } from '../../components/game/game-points-banner/game-points-banner';
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
@@ -67,7 +70,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 @Component({
   selector: 'app-play-page',
-  imports: [GameBoard, GameStatus, GameActions, GameTurnBanner, GamePointsBanner, HeaderSlotDirective, UiIconButton, TranslatePipe],
+  imports: [GameLogPanel, GameBoard, GameStatus, GameActions, GameTurnBanner, GamePointsBanner, HeaderSlotDirective, UiIconButton, TranslatePipe],
   templateUrl: './play-page.html',
   styleUrl: './play-page.scss',
 })
@@ -76,6 +79,9 @@ export class PlayPage {
   private firebase = inject(FirebaseService);
   private injector = inject(Injector);
   private commands = inject(GameCommands);
+  private log = inject(GameLog);
+  /** The game log panel is open. */
+  public logOpen = signal(false);
 
   /** The side the person plays; the bot plays the other one. */
   public side = signal<Side>('runner');
@@ -263,9 +269,6 @@ export class PlayPage {
           });
           if (!command.keep && board) await board.playShuffle(side);
         } else {
-          // what it does is told in its bar, from what the player may know (the view before the command)
-          const line = this.commands.describe(this.view(), command, this.players()[side].name ?? '');
-          if (line) this.announce(side, line);
           await this.applyAnimated(command);
         }
       }
@@ -456,11 +459,28 @@ export class PlayPage {
     }
   }
 
+  /** What the events of a command say: into the log, and as notifications at the half of whoever did it. */
+  private record(before: GameState, after: GameState, events: GameEvent[]): void {
+    const lines = describeEvents(events, {
+      viewer: this.side(),
+      turn: before.turn.number,
+      objects: { ...before.objects, ...after.objects },
+      dealing: before.status === 'mulligan' || after.status === 'mulligan',
+    });
+    this.log.add(lines);
+    for (const line of lines) {
+      if (line.toast && line.side) this.announce(line.side, { key: 'game.log.other', args: [this.log.text(line.key, line.args), ''] });
+    }
+  }
+
   private apply(command: Command): void {
     const before = this.session().state;
     const result = this.session().submit(command);
     if (!result.ok) console.error('[game]', result.error);
+    else {
       this.captured.push(...result.events);
+      this.record(before, result.state, result.events);
+    }
     this.tick.update((n) => n + 1);
   }
 
@@ -489,6 +509,7 @@ export class PlayPage {
     this.pausedTurn = 0;
     this.banner.set(null);
     this.breachShown.set(null);
+    this.log.add([{ side: null, key: 'game.log.newGame', args: [], turn: 0, toast: false }]);
     this.begin();
     return true;
   }
