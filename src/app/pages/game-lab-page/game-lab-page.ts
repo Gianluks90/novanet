@@ -1,5 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { GameBoard } from '../../components/game/game-board/game-board';
+import { GameStatus } from '../../components/game/game-status/game-status';
+import { HeaderSlotDirective } from '../../directives/header-slot';
 import {
   Command,
   LocalSession,
@@ -18,7 +20,7 @@ import {
  */
 @Component({
   selector: 'app-game-lab-page',
-  imports: [GameBoard],
+  imports: [GameBoard, GameStatus, HeaderSlotDirective],
   templateUrl: './game-lab-page.html',
   styleUrl: './game-lab-page.scss',
 })
@@ -43,6 +45,9 @@ export class GameLabPage {
   public view = computed(() =>
     view(replay(this.options(), this.history().slice(0, this.step())), this.viewer()),
   );
+
+  /** How far into the game the slider is, 0..100 (the filled part of the progress meter). */
+  public share = computed(() => (this.history().length ? (this.step() / this.history().length) * 100 : 0));
 
   public setSeed(value: string): void {
     const seed = parseInt(value, 10);

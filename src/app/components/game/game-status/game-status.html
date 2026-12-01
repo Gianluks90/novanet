@@ -1,0 +1,14 @@
+<div class="turn">
+    <span class="turn-number">{{ turnLabel().key | t: turnLabel().args }}</span>
+    @if (phaseKey(); as phase) {
+        <span class="turn-phase">{{ phase | t }}</span>
+    }
+</div>
+<div class="run" [class.active]="!!run()">
+    @if (run(); as r) {
+        <span class="run-title">{{ r.server.key | t: r.server.args }}</span>
+        <span class="run-phase">{{ r.phase | t: r.args }}</span>
+    } @else {
+        <span class="run-title">{{ 'game.noRun' | t }}</span>
+    }
+</div>

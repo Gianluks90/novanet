@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { SYSTEM_GATEWAY_CATALOG } from '../../../engine/cards';
 import {
   CLICKS,
@@ -7,6 +7,7 @@ import {
   agendaPointsToWin,
   memoryLimit,
   memoryUsed,
+  strengthOf,
 } from '../../../engine/engine';
 import { CardObject, Catalog, GameState, Side, other } from '../../../engine/types';
 import { PlayerView } from '../../../engine/view';
@@ -24,6 +25,7 @@ import { CardBack } from '../../card-back/card-back';
 import { UiBadge } from '../../../ui';
 import { CardImage } from '../../card-image/card-image';
 import { GameCard } from '../game-card/game-card';
+import { GameCardDetail } from '../game-card-detail/game-card-detail';
 import { gameCard } from '../game-cards';
 import { GamePreview } from '../game-preview';
 
@@ -67,38 +69,56 @@ interface Panel {
   memoryLimit: number;
 }
 
-const RUN_PHASE_KEY: Record<string, TranslationKey> = {
-  initiation: 'game.runInitiation',
-  approach: 'game.runApproach',
-  encounter: 'game.runEncounter',
-  movement: 'game.runMovement',
-  server: 'game.runServer',
-  success: 'game.runSuccess',
-};
-
-const PHASE_KEY: Record<string, TranslationKey> = {
-  draw: 'game.phaseDraw',
-  action: 'game.phaseAction',
-  discard: 'game.phaseDiscard',
-};
-
 /**
- * The game board for one player: the opponent's side on top, the viewer's below, the run and turn
- * strip between them and the viewer's hand under everything. It only draws a `PlayerView` (what
+ * The game board for one player: the Corp's half on the left and the Runner's on the right, each
+ * with its hand and its bar (the turn and the run are in `app-game-status`). It only draws a `PlayerView` (what
  * that player may see): the rules, and which things can be clicked, stay in the engine.
  */
 @Component({
   selector: 'app-game-board',
-  imports: [GameCard, CardBack, CardImage, UiBadge, TranslatePipe, NgTemplateOutlet],
+  imports: [GameCard, GameCardDetail, CardBack, CardImage, UiBadge, TranslatePipe, NgTemplateOutlet],
   providers: [GamePreview],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
+  host: {
+    '(window:keydown)': 'onKey($event, true)',
+    '(window:keyup)': 'onKey($event, false)',
+    '(window:blur)': 'fullCard.set(false)',
+  },
 })
 export class GameBoard {
   private previewState = inject(GamePreview);
 
-  /** The card under the pointer, if the viewer can see it: shown large in the middle column. */
+  /** The card under the pointer, if the viewer can see it: shown large, floating over the other half. */
   public preview = computed(() => gameCard(this.previewState.object()?.cardId ?? ''));
+  /** The card under the pointer as it is in the game (counters, rezzed or not). */
+  public previewObject = computed(() => this.previewState.object());
+
+  /**
+   * The strength the card under the pointer has right now (an icebreaker's boost, a bonus of the
+   * ice), only for a card that is installed and has one; else the detail shows the printed value.
+   */
+  public previewStrength = computed<number | null>(() => {
+    const object = this.previewState.object();
+    const card = this.preview();
+    if (!object || !card || card.strength == null) return null;
+    if (!object.zone.startsWith('ice:') && object.zone !== Z.rig) return null;
+    try {
+      return strengthOf(this.state(), this.catalog(), object.objectId);
+    } catch {
+      return null;
+    }
+  });
+
+  /** Shift is held: the preview shows the whole picture of the card, as printed, instead of the detail. */
+  public fullCard = signal(false);
+
+  protected onKey(event: KeyboardEvent, down: boolean): void {
+    if (event.key === 'Shift') this.fullCard.set(down);
+  }
+
+  /** The card is the Corp's (the left half): the preview floats over the right half, else the left. */
+  public previewOnRight = computed(() => this.previewState.object()?.owner === 'corp');
 
   public view = input.required<PlayerView>();
   public catalog = input<Catalog>(SYSTEM_GATEWAY_CATALOG);
@@ -218,37 +238,23 @@ export class GameBoard {
   /** The viewer's hand, face up. The opponent's is only a count in their panel. */
   public hand = computed(() => this.objectsIn(handZone(this.viewer())));
 
-  // ---- the strip between the two sides
-  public turnLabel = computed(() => {
-    const v = this.view();
-    return v.status === 'ended'
-      ? ({ key: 'game.ended', args: [] } as { key: TranslationKey; args: string[] })
-      : v.status === 'mulligan'
-        ? { key: 'game.mulligan' as TranslationKey, args: [] }
-        : { key: 'game.turn' as TranslationKey, args: [String(v.turn.number)] };
-  });
-  public phaseKey = computed<TranslationKey | null>(() => {
-    const v = this.view();
-    return v.status === 'playing' ? PHASE_KEY[v.turn.phase] : null;
-  });
+  // ---- the run, drawn on the Corp's servers
+  /** Where the Runner is: the server and the index of the piece of ice from the outermost (`iceCount` = the server). */
   public run = computed(() => {
     const v = this.view();
     if (!v.run) return null;
     const iceCount = (v.zones['ice:' + v.run.server] ?? []).length;
-    const serverName = this.servers().find((s) => s.id === v.run!.server)?.name ?? {
-      key: 'game.runOn' as TranslationKey,
-      args: [],
-    };
-    const position = Math.min(v.run.position, iceCount);
-    return {
-      server: serverName,
-      phase: RUN_PHASE_KEY[v.run.phase] ?? 'game.runMovement',
-      args: [String(Math.min(position + 1, iceCount)), String(iceCount)],
-      // the way in: every piece of ice from the outermost, then the server; where the Runner is
-      lane: Array.from({ length: iceCount + 1 }, (_, i) => ({
-        server: i === iceCount,
-        state: i < position ? 'passed' : i === position ? 'current' : 'ahead',
-      })),
-    };
+    return { serverId: v.run.server, position: Math.min(v.run.position, iceCount) };
   });
+
+  /** The Runner is at this piece of ice (`index` counts from the innermost, as `Server.ice` does). */
+  public runAtIce(server: Server, index: number): boolean {
+    const r = this.run();
+    return !!r && r.serverId === server.id && r.position === server.ice.length - 1 - index;
+  }
+  /** The Runner is past all the ice, at the server itself. */
+  public runAtServer(server: Server): boolean {
+    const r = this.run();
+    return !!r && r.serverId === server.id && r.position >= server.ice.length;
+  }
 }

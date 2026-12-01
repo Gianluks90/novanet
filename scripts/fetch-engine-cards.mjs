@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 const set = process.argv[2] ?? 'system_gateway';
 const FIELDS = [
   'card_id', 'card_set_id', 'position', 'title', 'text', 'card_type_id', 'side_id', 'faction_id',
-  'card_subtype_ids', 'cost', 'advancement_requirement', 'agenda_points', 'base_link',
+  'card_subtype_ids', 'display_subtypes', 'cost', 'advancement_requirement', 'agenda_points', 'base_link',
   'deck_limit', 'influence_cost', 'influence_limit', 'memory_cost', 'minimum_deck_size',
   'strength', 'trash_cost', 'is_unique',
 ].join(',');

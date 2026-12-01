@@ -21,7 +21,7 @@
 
 <!-- A player's panel: the bar at the foot of their half, with credits, clicks and the other numbers. -->
 <ng-template #panelTpl let-panel>
-    <div class="player-panel hud-panel is-quiet" [class.is-turn]="view().turn.active === panel.side">
+    <div class="player-panel hud-panel is-quiet is-raised" [class.is-turn]="view().turn.active === panel.side">
         <span class="hud-tab">{{ (panel.side === viewer() ? 'game.you' : 'game.opponent') | t }}</span>
         <!-- label above, the game's own icon and the value under it -->
         <dl class="stats">
@@ -73,11 +73,13 @@
                 <div class="server" [class.being-run]="view().run?.server === server.id">
                     <!-- DOM order: innermost first; the column is turned over, so the innermost is the lowest -->
                     <div class="ice-column">
-                        @for (card of server.ice; track card.objectId) {
-                            <app-game-card [object]="card" [landscape]="true"></app-game-card>
+                        @for (card of server.ice; track card.objectId; let i = $index) {
+                            <div class="ice-slot" [class.run-here]="runAtIce(server, i)">
+                                <app-game-card [object]="card" [landscape]="true"></app-game-card>
+                            </div>
                         }
                     </div>
-                    <div class="server-head">
+                    <div class="server-head" [class.run-here]="runAtServer(server)">
                         @if (server.head) {
                             <ng-container *ngTemplateOutlet="pileTpl; context: { $implicit: server.head, label: false }"></ng-container>
                         }
@@ -105,8 +107,8 @@
      the heap and the stolen agendas. -->
 <ng-template #runnerTpl>
     <div class="side runner-side">
-        <div class="rig hud-panel is-quiet">
-            <span class="hud-tab">{{ 'game.rig' | t }}</span>
+        <div class="rig">
+            <h3 class="hud-eyebrow">{{ 'game.rig' | t }}</h3>
             @for (group of rig(); track group.label) {
                 <div class="rig-row">
                     <span class="rig-label hud-eyebrow">{{ group.label | t }}</span>
@@ -171,10 +173,12 @@
     </div>
 </ng-template>
 
-<!-- The board: the Corp on the left, the Runner on the right (whoever is looking), the turn, the
-     run and the card under the pointer in the middle. -->
+<!-- The board: the Corp on the left and the Runner on the right (whoever is looking), each in an opaque panel so the background never gets in the way of
+     reading. The card under the pointer floats over the *other* half, near the seam, so it never
+     covers the card it shows. The run itself is drawn on the Corp's servers (a mark on the ice the
+     Runner is at). The turn and the run are told by `app-game-status`, in the app header. -->
 <div class="board">
-    <section class="half corp-half">
+    <section class="half hud-panel is-quiet corp-half">
         <ng-container *ngTemplateOutlet="corpTpl"></ng-container>
         <div class="bottom">
             <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'corp' }"></ng-container>
@@ -183,38 +187,7 @@
         <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().corp }"></ng-container>
     </section>
 
-    <aside class="center hud-panel is-quiet">
-        <div class="turn">
-            <span class="turn-number">{{ turnLabel().key | t: turnLabel().args }}</span>
-            @if (phaseKey(); as phase) {
-                <span class="turn-phase">{{ phase | t }}</span>
-            }
-        </div>
-
-        <!-- the run: from which server, how far in -->
-        <div class="run" [class.active]="!!run()">
-            @if (run(); as r) {
-                <span class="run-title">{{ r.server.key | t: r.server.args }}</span>
-                <div class="lane" aria-hidden="true">
-                    @for (step of r.lane; track $index) {
-                        <span class="step" [class.is-server]="step.server" [attr.data-state]="step.state"></span>
-                    }
-                </div>
-                <span class="run-phase">{{ r.phase | t: r.args }}</span>
-            } @else {
-                <span class="run-title">{{ 'game.noRun' | t }}</span>
-            }
-        </div>
-
-        <!-- the card under the pointer, large -->
-        <div class="preview">
-            @if (preview(); as card) {
-                <app-card-image [card]="card" size="large" [title]="card.title"></app-card-image>
-            }
-        </div>
-    </aside>
-
-    <section class="half runner-half">
+    <section class="half hud-panel is-quiet runner-half">
         <ng-container *ngTemplateOutlet="runnerTpl"></ng-container>
         <div class="bottom">
             <ng-container *ngTemplateOutlet="handTpl; context: { $implicit: 'runner' }"></ng-container>
@@ -222,4 +195,16 @@
         </div>
         <ng-container *ngTemplateOutlet="panelTpl; context: { $implicit: panels().runner }"></ng-container>
     </section>
+
+    @if (preview(); as card) {
+        <div class="preview hud-panel is-quiet is-raised" [class.on-right]="previewOnRight()" aria-hidden="true">
+            <span class="hud-tab">{{ 'game.detail' | t }}</span>
+            @if (fullCard()) {
+                <!-- Shift held: the card as printed -->
+                <app-card-image [card]="card" size="large" [title]="card.title"></app-card-image>
+            } @else {
+                <app-game-card-detail [card]="card" [object]="previewObject()" [strength]="previewStrength()"></app-game-card-detail>
+            }
+        </div>
+    }
 </div>

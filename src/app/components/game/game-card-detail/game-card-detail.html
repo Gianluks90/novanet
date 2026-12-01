@@ -1,0 +1,93 @@
+<article class="detail" [style.--faction]="factionColor()">
+    <!-- the head: the name and what kind of card it is at the left, the illustration at the right -->
+    <header class="head">
+        <div class="titles">
+            <div class="names">
+                <h3 class="title">
+                    @if (card().is_unique) {
+                        <span class="unique" [title]="'uniquenessTooltipText' | t" aria-hidden="true">◆</span>
+                    }{{ names().name }}
+                </h3>
+                @if (names().subtitle) {
+                    <p class="subtitle">{{ names().subtitle }}</p>
+                }
+            </div>
+            <div class="kind">
+                <span class="type">{{ card().card_type_id | typeLabel }}</span>
+                @if (subtypes().length > 0) {
+                    <span class="subtypes">
+                        @for (subtype of subtypes(); track subtype) {
+                            <app-ui-badge [label]="subtype | keywordLabel"></app-ui-badge>
+                        }
+                    </span>
+                }
+            </div>
+        </div>
+        <app-card-art [card]="card()"></app-card-art>
+    </header>
+
+    <!-- the printed numbers, as tiles -->
+    @if (stats().length > 0) {
+        <ul class="stats">
+            @for (stat of stats(); track $index) {
+                <li class="stat hud-panel is-quiet is-raised" [class.highlight]="stat.highlight">
+                    <span class="stat-label">{{ stat.label | t }}</span>
+                    <span class="stat-value hud-num">
+                        @if (stat.icon) {
+                            <span class="nr-icon" [class]="'nr-icon ' + stat.icon" aria-hidden="true"></span>
+                        } @else if (stat.symbol) {
+                            <span class="material-symbols-rounded" aria-hidden="true">{{ stat.symbol }}</span>
+                        }{{ stat.value }}
+                        @if (stat.printed) {
+                            <span class="stat-printed" [title]="'game.statPrinted' | t">{{ stat.printed }}</span>
+                        }
+                    </span>
+                </li>
+            }
+        </ul>
+    }
+
+    <!-- the effect, translated -->
+    @if (text()) {
+        <section class="effect">
+            <h4 class="hud-eyebrow">{{ 'cardDetail.effect' | t }}</h4>
+            <div class="effect-text" [innerHTML]="text() | nrIcons"></div>
+        </section>
+    }
+
+    <!-- what is going on with it in the game -->
+    @if (hasState()) {
+        <section class="state">
+            <h4 class="hud-eyebrow">{{ 'game.inPlay' | t }}</h4>
+            @if (rez(); as r) {
+                <app-ui-badge [label]="r.label | t" [tone]="r.rezzed ? 'accent' : 'warn'"></app-ui-badge>
+            }
+            @if (advancement(); as adv) {
+                <div class="advancement">
+                    <div class="advancement-head">
+                        <span>{{ 'game.counterAdvancement' | t }}</span>
+                        <span class="hud-num">{{ adv.have }} / {{ adv.required }}</span>
+                    </div>
+                    <div class="hud-meter" [style.--v]="adv.share + '%'" aria-hidden="true"></div>
+                </div>
+            }
+            @for (counter of counters(); track counter.kind) {
+                <span class="counter">
+                    @if (counter.nr) {
+                        <span class="nr-icon" [class]="'nr-icon ' + counter.nr" aria-hidden="true"></span>
+                    } @else {
+                        <span class="material-symbols-rounded" aria-hidden="true">{{ counter.icon }}</span>
+                    }
+                    <span class="hud-num">{{ counter.amount }}</span> {{ counter.label | t }}
+                </span>
+            }
+        </section>
+    }
+
+    <footer class="foot">
+        @if (machine()) {
+            <app-ui-badge icon="translate" tone="warn" [label]="'cardDetail.machineTranslated' | t"></app-ui-badge>
+        }
+        <span class="hint">{{ 'game.fullCardHint' | t }}</span>
+    </footer>
+</article>

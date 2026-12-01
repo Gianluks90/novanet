@@ -30,6 +30,16 @@
     }
 }
 
+// what a page puts in the middle of the header (see appHeaderSlot)
+.header-slot {
+    display: flex;
+    align-items: center;
+    flex-grow: 1;
+    gap: var(--space-5);
+    min-width: 0;
+    height: 100%;
+}
+
 .main-nav {
     display: flex;
     align-items: center;

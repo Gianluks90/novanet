@@ -1,0 +1,40 @@
+:host {
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    flex-shrink: 0;
+    font-family: var(--font-display);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.turn,
+.run {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-3);
+}
+
+.run {
+    padding-left: var(--space-5);
+    border-left: 1px solid var(--border-muted);
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-secondary);
+
+    &.active .run-title {
+        color: var(--accent-color);
+    }
+}
+
+.turn-number {
+    color: var(--accent-color);
+    font-size: var(--font-size-lead);
+}
+
+.turn-phase,
+.run-phase {
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-label);
+}

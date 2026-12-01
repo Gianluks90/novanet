@@ -1,0 +1,33 @@
+@use '../../../styles/hud-mixins' as hud;
+
+// The host is the square with two chamfered corners (the kit's shape): it carries the accent outline
+// and `.crop` is the window the picture moves in, inside the line. The parent sets the width.
+:host {
+    --cut: 10px;
+    --line: var(--hud-line);
+
+    position: relative;
+    display: block;
+    width: 100%;
+    background: var(--card-art-color, var(--accent-color));
+    @include hud.shape(var(--cut), var(--cut));
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.crop {
+    position: absolute;
+    inset: var(--line);
+    overflow: hidden;
+    @include hud.shape(calc(var(--cut) - var(--line) * 0.586), calc(var(--cut) - var(--line) * 0.586));
+    // while the picture loads (or if it is slow)
+    background: var(--panel-bg-raised);
+}
+
+img {
+    position: absolute;
+    display: block;
+    max-width: none;
+}

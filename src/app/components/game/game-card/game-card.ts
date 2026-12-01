@@ -7,10 +7,10 @@ import { TranslationKey } from '../../../i18n/en';
 import { gameCard } from '../game-cards';
 import { GamePreview } from '../game-preview';
 
-type CounterKind = 'advancement' | 'virus' | 'power' | 'agenda' | 'credit';
+export type CounterKind = 'advancement' | 'virus' | 'power' | 'agenda' | 'credit';
 
 /** `icon`: a Material Symbols name; `nr`: the game's own icon (class of `.nr-icon`) where there is one. */
-const COUNTERS: { kind: CounterKind; icon: string; nr?: string; label: TranslationKey }[] = [
+export const COUNTERS: { kind: CounterKind; icon: string; nr?: string; label: TranslationKey }[] = [
   { kind: 'advancement', icon: 'upgrade', label: 'game.counterAdvancement' },
   { kind: 'credit', icon: 'paid', nr: 'nr-credit', label: 'game.counterCredit' },
   { kind: 'virus', icon: 'bug_report', label: 'game.counterVirus' },

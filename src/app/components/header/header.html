@@ -5,21 +5,28 @@
             [style.-webkit-mask]="'url(./images/logo/novanet.svg) no-repeat center / contain'"></div>
     </a>
 
-    <nav class="main-nav">
-        <a class="nav-link nav-cards" routerLink="/cards" routerLinkActive="active">
-            <span class="material-symbols-rounded" aria-hidden="true">cards_stack</span>
-            <span class="nav-label">{{ 'nav.cards' | t }}</span>
-        </a>
-        <a class="nav-link nav-decks" routerLink="/decks" routerLinkActive="active">
-            <span class="material-symbols-rounded" aria-hidden="true">stack_hexagon</span>
-            <span class="nav-label">{{ 'nav.decks' | t }}</span>
-        </a>
-        <span class="nav-link nav-play disabled" aria-disabled="true">
-            <span class="material-symbols-rounded" aria-hidden="true">group</span>
-            <span class="nav-label">{{ 'nav.play' | t }}</span>
-            <app-ui-badge [label]="'header.comingSoon' | t"></app-ui-badge>
-        </span>
-    </nav>
+    @if (slot.content(); as content) {
+        <!-- a page took over the middle of the header (the game): only the logo and the profile stay -->
+        <div class="header-slot">
+            <ng-container *ngTemplateOutlet="content"></ng-container>
+        </div>
+    } @else {
+        <nav class="main-nav">
+            <a class="nav-link nav-cards" routerLink="/cards" routerLinkActive="active">
+                <span class="material-symbols-rounded" aria-hidden="true">cards_stack</span>
+                <span class="nav-label">{{ 'nav.cards' | t }}</span>
+            </a>
+            <a class="nav-link nav-decks" routerLink="/decks" routerLinkActive="active">
+                <span class="material-symbols-rounded" aria-hidden="true">stack_hexagon</span>
+                <span class="nav-label">{{ 'nav.decks' | t }}</span>
+            </a>
+            <span class="nav-link nav-play disabled" aria-disabled="true">
+                <span class="material-symbols-rounded" aria-hidden="true">group</span>
+                <span class="nav-label">{{ 'nav.play' | t }}</span>
+                <app-ui-badge [label]="'header.comingSoon' | t"></app-ui-badge>
+            </span>
+        </nav>
+    }
 
     <section class="action-section">
         <button type="button" class="ghost-btn avatar-btn" [cdkMenuTriggerFor]="userMenu"

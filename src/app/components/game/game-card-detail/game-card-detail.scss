@@ -1,0 +1,230 @@
+:host {
+    display: block;
+    min-height: 0;
+}
+
+.detail {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+}
+
+// ---- the head: names and kind at the left, the illustration at the right. The two columns are as
+// tall as the illustration: the name at the top, what kind of card it is at the bottom.
+.head {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: var(--space-4);
+
+    app-card-art {
+        flex-shrink: 0;
+        width: 34%;
+        // the art's outline takes the faction's color
+        --card-art-color: var(--faction);
+    }
+}
+
+.titles {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.title {
+    margin: 0;
+    font-size: var(--font-size-lead);
+    line-height: 1.15;
+    // a long word (CATALIZZATORE) must never run under the picture
+    overflow-wrap: anywhere;
+}
+
+.unique {
+    margin-right: var(--space-1);
+    color: var(--accent-color);
+    font-size: .8em;
+}
+
+.subtitle {
+    margin: var(--space-1) 0 0;
+    padding-top: var(--space-1);
+    border-top: 1px solid var(--accent-color);
+    color: var(--accent-color);
+    font-style: italic;
+}
+
+.kind {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
+    font-family: var(--font-display);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+
+    .type {
+        color: var(--fg-color);
+    }
+
+    .subtypes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--space-1);
+    }
+}
+
+// ---- the numbers: tiles of the kit, as many per row as fit
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.stat {
+    --cut: 8px;
+
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: var(--space-2) var(--space-3);
+
+    .stat-label {
+        color: var(--fg-color-muted);
+        font-family: var(--font-display);
+        font-size: var(--font-size-label);
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .stat-value {
+        display: flex;
+        align-items: center;
+        gap: var(--space-2);
+        font-size: var(--font-size-heading);
+        line-height: 1.2;
+        // the glow is for titles and big numbers only; a tile's number is small
+        text-shadow: none;
+    }
+
+    .nr-icon,
+    .material-symbols-rounded {
+        width: 1.1rem;
+        height: 1.1rem;
+        font-size: 1.1rem;
+        background-color: var(--accent-color);
+    }
+
+    .material-symbols-rounded {
+        background: none;
+        color: var(--accent-color);
+    }
+
+    // a value that is not the printed one (a boosted strength): the tile lights up, the printed value
+    // stays beside it, struck through
+    &.highlight {
+        --stroke: var(--accent-color);
+
+        .stat-value {
+            color: var(--accent-color);
+        }
+    }
+
+    .stat-printed {
+        color: var(--fg-color-muted);
+        font-size: var(--font-size-secondary);
+        text-decoration: line-through;
+    }
+}
+
+// ---- the effect
+.effect {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.effect-text {
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--accent-color);
+    font-size: var(--font-size-body);
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
+// ---- in the game
+.state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+
+    .hud-eyebrow {
+        flex-basis: 100%;
+    }
+
+    .advancement {
+        flex: 1 1 100%;
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-1);
+    }
+
+    .advancement-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-family: var(--font-display);
+        font-size: var(--font-size-label);
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+    }
+
+    .counter {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        font-size: var(--font-size-secondary);
+
+        .hud-num {
+            text-shadow: none;
+        }
+
+        .material-symbols-rounded {
+            font-size: 1.1rem;
+            color: var(--accent-color);
+        }
+
+        .nr-icon {
+            width: 1.1rem;
+            height: 1.1rem;
+            background-color: var(--accent-color);
+        }
+    }
+}
+
+// ---- the foot: the machine-translation notice and how to see the whole card
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-label);
+
+    .hint {
+        margin-left: auto;
+    }
+}
