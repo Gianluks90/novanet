@@ -1,0 +1,4 @@
+<div class="banner hud-panel is-quiet is-raised" role="status">
+    <span class="turn hud-title">{{ 'game.turn' | t: [turn()] }}</span>
+    <app-ui-badge [label]="(mine() ? 'game.you' : 'game.opponent') | t" [tone]="mine() ? 'accent' : 'neutral'"></app-ui-badge>
+</div>

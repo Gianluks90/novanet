@@ -1,10 +1,11 @@
 import { Dialog } from '@angular/cdk/dialog';
 import { TranslationKey } from '../../i18n/en';
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GameActions } from '../../components/game/game-actions/game-actions';
 import { GameBoard, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
+import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
 import { GamePlayer } from '../../components/game/game-player';
@@ -27,6 +28,15 @@ const THINK_MULLIGAN_MS = 1300;
 const THINK_MS = 600;
 const NOTICE_MS = 2600;
 
+/**
+ * While the game is being built: skip the whole start (the presentation, the decks falling, the deal and
+ * the mulligans) and begin at turn 1 with both hands kept. Set it to `false` to see the start again.
+ */
+const SKIP_GAME_START = true;
+
+/** How long the notice of a new turn stays (ms). */
+const TURN_BANNER_MS = 1000;
+
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /**
@@ -37,13 +47,14 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 @Component({
   selector: 'app-play-page',
-  imports: [GameBoard, GameStatus, GameActions, HeaderSlotDirective, UiIconButton, TranslatePipe],
+  imports: [GameBoard, GameStatus, GameActions, GameTurnBanner, HeaderSlotDirective, UiIconButton, TranslatePipe],
   templateUrl: './play-page.html',
   styleUrl: './play-page.scss',
 })
 export class PlayPage {
   private dialog = inject(Dialog);
   private firebase = inject(FirebaseService);
+  private injector = inject(Injector);
 
   /** The side the person plays; the bot plays the other one. */
   public side = signal<Side>('runner');
@@ -66,6 +77,12 @@ export class PlayPage {
   private generation = 0;
   /** The generation whose bots are being run (a new game's bots may start while an old loop is still waking up). */
   private botsRunningFor = -1;
+  /** The hands fly in when they grow; off while the start is skipped, until the hands are in place. */
+  public animateHand = signal(!SKIP_GAME_START);
+  /** The notice of a new turn, for a second. */
+  public banner = signal<{ turn: number; mine: boolean } | null>(null);
+  private lastBannerTurn = 0;
+  private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   /** Bumped after every command: the session is not a signal, so this is what the views depend on. */
   private tick = signal(0);
 
@@ -93,6 +110,53 @@ export class PlayPage {
     const session = this.session();
     return session.state.pending?.player === this.side() ? session.legal() : [];
   });
+
+  constructor() {
+    // a new turn is announced over the board
+    effect(() => {
+      const view = this.view();
+      if (this.stage() !== 'play' || view.status !== 'playing') return;
+      const turn = view.turn.number;
+      untracked(() => {
+        if (turn === this.lastBannerTurn) return;
+        this.lastBannerTurn = turn;
+        this.showBanner(turn, view.turn.active === view.viewer);
+      });
+    });
+    this.begin();
+  }
+
+  private showBanner(turn: number, mine: boolean): void {
+    clearTimeout(this.bannerTimer);
+    this.banner.set({ turn, mine });
+    this.bannerTimer = setTimeout(() => this.banner.set(null), TURN_BANNER_MS);
+  }
+
+  /** The start of a game: the presentation and the rest, or (while testing) straight to turn 1. */
+  private begin(): void {
+    if (!SKIP_GAME_START) {
+      this.stage.set('presenting');
+      this.animateHand.set(true);
+      return;
+    }
+    // both players keep their hand, then it is turn 1
+    const session = this.session();
+    for (let i = 0; i < 4 && session.state.pending?.kind === 'mulligan'; i++) {
+      session.submit({ type: 'mulligan', player: session.state.pending.player, keep: true });
+    }
+    this.tick.update((n) => n + 1);
+    this.animateHand.set(false);
+    this.stage.set('play');
+    // once the board shows the hands: take them as they are, then let later draws fly in
+    afterNextRender(
+      () => {
+        this.board()?.adoptHands();
+        this.animateHand.set(true);
+        void this.runBots();
+      },
+      { injector: this.injector },
+    );
+  }
 
   private newSession(side: Side): LocalSession {
     return new LocalSession({
@@ -198,8 +262,9 @@ export class PlayPage {
     this.thinking.set(null);
     this.notice.set(null);
     this.busy.set(false);
-    this.stage.set('presenting');
-    this.tick.update((n) => n + 1);
+    this.lastBannerTurn = 0;
+    this.banner.set(null);
+    this.begin();
     return true;
   }
 

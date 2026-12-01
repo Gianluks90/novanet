@@ -552,8 +552,26 @@ export class GameBoard {
     );
   }
 
+  /**
+   * Takes the hands as they are: nothing flies in (a game that starts with the hands already dealt, or
+   * a quick start while testing). Everything else about the deal is forgotten.
+   */
+  public adoptHands(): void {
+    const keys = this.handKeys().map((k) => k.key);
+    this.launched.clear();
+    this.flyers.set([]);
+    this.leavers.set([]);
+    this.shuffles.set([]);
+    this.hiding.set(new Set());
+    this.hold.set(false);
+    this.left.set(new Set(keys));
+    this.known.set(new Set(keys));
+  }
+
   /** Sets cards flying: each from its deck to just above its place in the hand (where it stops to be read). */
-  private launch(cards: HandKey[]): void {
+  private launch(all: HandKey[]): void {
+    // (some may have been adopted since they were asked for)
+    const cards = all.filter((card) => !this.known().has(card.key));
     const board = this.host.querySelector<HTMLElement>('.board');
     if (!board) return;
     const origin = board.getBoundingClientRect();
