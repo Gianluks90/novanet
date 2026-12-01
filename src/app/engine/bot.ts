@@ -24,6 +24,9 @@ const ANSWER_RANK: Record<string, number> = {
 const isAmbush = (s: GameState, cat: Catalog, id: number): boolean =>
   (data(s, cat, id).subtypes ?? []).some((t) => t.toLowerCase() === 'ambush');
 
+/** Cards that are not agendas and still use advancement counters. */
+const ADVANCE_USES = new Set(['clearinghouse', 'urtica_cipher', 'pharos']);
+
 /** How much a server is worth protecting: the centrals (the Runner's easy targets), a remote that holds something. */
 function serverValue(s: GameState, server: string | undefined): number {
   if (server === undefined || server === 'new') return 0;
@@ -55,9 +58,14 @@ function scoreAction(s: GameState, cat: Catalog, c: Command, jitter: number): nu
     case 'advance': {
       const o = obj(s, c.objectId);
       const d = data(s, cat, c.objectId);
-      if (d.type !== 'agenda') return 5;
+      if (d.type !== 'agenda') {
+        // only the cards that do something with advancement counters are worth a click and a credit
+        // (an ambush asset hits harder with each, Pharos gets +5 strength at 3); never the others
+        return ADVANCE_USES.has(d.cardId) && o.counters.advancement < 3 && credits >= 2 ? 24 + jitter : -150;
+      }
       const need = d.advancementRequirement ?? 99;
-      return o.counters.advancement < need && credits >= 1 ? 42 + jitter : 4;
+      // no further than the requirement
+      return o.counters.advancement < need && credits >= 1 ? 42 + jitter : -150;
     }
     case 'play':
       return 36 + jitter;
