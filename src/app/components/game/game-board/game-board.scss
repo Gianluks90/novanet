@@ -367,6 +367,8 @@
 // card has landed (`.new` while it arrives; they fade in when it goes).
 .ice-slot {
     display: flex;
+    // the width of the "ICE" label (the counters of the card stand to its left, see game-card.scss)
+    --ice-tag-w: 2.6rem;
 
     // the frame: an accent outline with two chamfered corners (the kit's shape), drawn behind the card
     .ice-frame {
@@ -572,6 +574,12 @@
 }
 
 // ---- the Runner's rig, a row per type; under it the piles and the stolen agendas
+.runner-side {
+    // the same size as the Corp's cards
+    --card-w: calc(var(--unit) * 1.5);
+    --card-h: calc(var(--card-w) * 1.5);
+}
+
 .rig {
     display: flex;
     flex-direction: column;
@@ -640,13 +648,17 @@
         }
     }
 
-    // one line, never wrapping; more cards than fit scroll sideways
+    // one line, never wrapping; more cards than fit scroll sideways. The counters of a card stand
+    // above its top edge, and a scrolling box clips what is outside it: the room for them is padding
+    // (taken back by the negative margin, so the row keeps its place)
     .rig-cards {
         display: flex;
         flex-wrap: nowrap;
         gap: var(--space-1);
         align-items: flex-start;
         overflow-x: auto;
+        padding-top: 1.6rem;
+        margin-top: -1.6rem;
     }
 }
 
@@ -701,9 +713,24 @@
     }
 
     // cards that can be read rise on hover (the viewer's hand, the agendas): hidden ones don't
-    &.raise app-game-card:hover {
-        transform: translateY(calc(var(--card-h) * -0.22));
+    // the card that rises (`.lifted`, set by `GameBoard.lift` from the pointer's x; what rises is its
+    // content, see game-card.scss) goes over its neighbours. Each card is a stacking context of its own, so
+    // that this z-index is the only thing that orders them (the button over a card has its own).
+    app-game-card {
+        isolation: isolate;
+    }
+
+    &.raise app-game-card.lifted {
         z-index: 1;
+    }
+
+    // room above the cards for the one that rises, so that the row still holds the pointer then
+    // (the box is that much taller and pulled up by the same amount: the row takes the same room in the
+    // layout, and what hangs below it stays where it was, so nothing scrolls)
+    &.raise {
+        height: calc(var(--card-h) * 0.92);
+        padding-top: calc(var(--card-h) * 0.22);
+        margin-top: calc(var(--card-h) * -0.22);
     }
 }
 

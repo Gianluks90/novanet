@@ -224,6 +224,26 @@ export class GameBoard {
   /** Shift is held: the preview shows the whole picture of the card, as printed, instead of the detail. */
   public fullCard = signal(false);
 
+  /**
+   * The card that rises in a hand (or among the agendas) is the one whose stripe of the row the pointer is
+   * in, by the pointer's x alone: the cards overlap and the risen one moves, so deciding it by which card is
+   * under the pointer made two neighbours take it from each other, turn after turn.
+   */
+  protected lift(event: PointerEvent): void {
+    const row = event.currentTarget as HTMLElement;
+    if (!row.classList.contains('raise')) return;
+    let hit: Element | null = null;
+    const cards = Array.from(row.querySelectorAll(':scope > app-game-card'));
+    if (event.type !== 'pointerleave') {
+      for (const card of cards) {
+        const r = card.getBoundingClientRect();
+        // the last of the cards over this x is the one on top
+        if (event.clientX >= r.left && event.clientX <= r.right) hit = card;
+      }
+    }
+    for (const card of cards) card.classList.toggle('lifted', card === hit);
+  }
+
   protected onKey(event: KeyboardEvent, down: boolean): void {
     if (event.key === 'Shift') this.fullCard.set(down);
   }

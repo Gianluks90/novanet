@@ -721,8 +721,9 @@ function execute(s: GameState, cat: Catalog, c: Command, events: GameEvent[]): v
     case 'continue':
       if (s.pending?.kind === 'encounter') return finishEncounter(s);
       return moveInward(s, events);
-    case 'rez':
-      pay(s, 'corp', rezCost(s, cat, c.objectId));
+    case 'rez': {
+      const cost = rezCost(s, cat, c.objectId);
+      pay(s, 'corp', cost);
       obj(s, c.objectId).faceUp = true;
       events.push({
         type: 'rez',
@@ -731,6 +732,7 @@ function execute(s: GameState, cat: Catalog, c: Command, events: GameEvent[]): v
         cardId: obj(s, c.objectId).cardId,
       });
       return;
+    }
     case 'pass':
       if (s.run) s.run.windowPassed = true;
       return;
@@ -1074,7 +1076,8 @@ function makeContext(
       obj(s, id).counters.advancement += amount;
     },
     rez: (id, opts) => {
-      if (!opts?.ignoreCost) pay(s, 'corp', rezCost(s, cat, id));
+      const cost = opts?.ignoreCost ? undefined : rezCost(s, cat, id);
+      if (cost !== undefined) pay(s, 'corp', cost);
       obj(s, id).faceUp = true;
       events.push({ type: 'rez', player: 'corp', objectId: id, cardId: obj(s, id).cardId });
     },

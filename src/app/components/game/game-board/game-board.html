@@ -96,7 +96,7 @@
                             </div>
                         }
                     </div>
-                    <div class="server-head" [class.run-here]="runAtServer(server)">
+                    <div class="server-head" [attr.data-server]="server.id" [class.run-here]="runAtServer(server)">
                         @if (server.head) {
                             <ng-container *ngTemplateOutlet="pileTpl; context: { $implicit: server.head, label: false }"></ng-container>
                         }
@@ -179,7 +179,7 @@
 <ng-template #handTpl let-side>
     <div class="tray hand-tray">
         <span class="hud-eyebrow">{{ (side === 'runner' ? 'game.grip' : 'game.hq') | t }}</span>
-        <div class="tucked" [class.raise]="side === viewer()" [attr.aria-label]="'game.hand' | t">
+        <div class="tucked" [class.raise]="side === viewer()" [attr.aria-label]="'game.hand' | t" (pointermove)="lift($event)" (pointerleave)="lift($event)">
             @if (side === viewer()) {
                 @for (card of hand(); track card.objectId) {
                     <app-game-card [object]="card" [attr.data-hand]="card.objectId" [class.entering]="isEntering('c' + card.objectId)"
@@ -200,7 +200,7 @@
 <ng-template #scoreTpl let-side>
     <div class="tray score-area">
         <span class="hud-eyebrow">{{ 'game.agendaPoints' | t }}</span>
-        <div class="tucked raise">
+        <div class="tucked raise" (pointermove)="lift($event)" (pointerleave)="lift($event)">
             @for (card of scored(side); track card.objectId) {
                 <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.scored-in]="isScoredIn(card.objectId)"></app-game-card>
             }

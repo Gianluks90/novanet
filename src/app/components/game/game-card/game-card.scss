@@ -20,7 +20,11 @@ app-card-back {
 // on its side: the host is a 3:2 box and the face, still 2:3, is turned inside it
 :host(.landscape) {
     width: calc(var(--card-w, 84px) * 1.5);
-    aspect-ratio: 3 / 2;
+    // the height is set, not worked out from an aspect ratio: the turned face is exactly as tall as this
+    // is, and a rounding difference of a fraction of a pixel made the Corp's side (which scrolls) scroll
+    // by a pixel as soon as it had ice
+    height: var(--card-w, 84px);
+    aspect-ratio: auto;
 
     .face {
         position: absolute;
@@ -64,6 +68,14 @@ app-card-back {
     display: flex;
     justify-content: flex-end;
     gap: 3px;
+}
+
+// ice, lying on its side: the board puts its "ICE" label at the bottom right, over the corner, and the next
+// piece of ice can lie just above (its top edge is where the counters would go). The counters stand beside
+// the label instead: on the same bottom line, to its left (`--ice-tag-w` is the label's width, from the board).
+:host(.landscape) .counters {
+    bottom: -5px;
+    right: calc(var(--ice-tag-w, 0px) - 5px + 3px);
 }
 
 .counter {
@@ -160,7 +172,8 @@ app-card-back {
 
 // a card the viewer can do something with (the engine's legal commands): outlined, and a button over
 // the whole card
-:host(.actionable) {
+// (drawn on the face, not on the host: in the hand the content rises on hover and the outline goes with it)
+:host(.actionable) .face {
     outline: 2px solid var(--accent-color);
     outline-offset: 2px;
     border-radius: var(--card-image-radius);
@@ -179,4 +192,15 @@ app-card-back {
     &:hover {
         background: color-mix(in srgb, var(--accent-color) 14%, transparent);
     }
+}
+
+// in the hand and among the agendas a card the pointer is over rises (`.lifted`, set by the board from the
+// pointer's x). Only its content moves (the `translate` property, so the card's own transforms are left
+// alone): the host keeps its box, which the board's row relies on.
+:host(.lifted) > * {
+    translate: 0 calc(var(--card-h) * -0.22);
+}
+
+:host-context(.tucked.raise) > * {
+    transition: translate var(--duration-fast);
 }

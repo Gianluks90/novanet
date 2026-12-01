@@ -16,6 +16,8 @@ import { HeaderSlotDirective } from '../../directives/header-slot';
 import { FirebaseService } from '../../services/firebase-service';
 import {
   Command,
+  GameEvent,
+  GameState,
   LocalSession,
   STARTER_CORP,
   STARTER_RUNNER,
@@ -345,6 +347,7 @@ export class PlayPage {
   }
 
   private apply(command: Command): void {
+    const before = this.session().state;
     const result = this.session().submit(command);
     if (!result.ok) console.error('[game]', result.error);
     this.tick.update((n) => n + 1);
