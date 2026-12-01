@@ -1,0 +1,10 @@
+<div class="banner hud-panel is-quiet is-raised" role="status">
+    <span class="title hud-eyebrow">{{ 'game.agendaScored' | t }}</span>
+    <app-ui-badge [label]="(mine() ? 'game.you' : 'game.opponent') | t" [tone]="mine() ? 'accent' : 'neutral'"></app-ui-badge>
+    <span class="points" [title]="'game.agendaPoints' | t">
+        <span class="nr-icon nr-agenda" aria-hidden="true"></span>
+        <span class="hud-num">{{ from() }}</span>
+        <span class="arrow" aria-hidden="true">&gt;</span>
+        <span class="hud-num">{{ to() }}</span>
+    </span>
+</div>

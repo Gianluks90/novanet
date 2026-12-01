@@ -17,10 +17,14 @@
                     <span class="nr-icon" [class]="'nr-icon ' + counter.nr" aria-hidden="true"></span>
                 } @else {
                     <span class="material-symbols-rounded" aria-hidden="true">{{ counter.icon }}</span>
-                }{{ counter.amount }}
+                }<span class="counter-value">{{ counter.amount }}</span>
             </span>
         }
     </div>
+}
+@if (advancing()) {
+    <!-- advancement: a column of chevrons rises along the left side, outside the card -->
+    <div class="advance-side" aria-hidden="true"></div>
 }
 @if (actions().length === 1) {
     <!-- one thing to do: a click does it -->

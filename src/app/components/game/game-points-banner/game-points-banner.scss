@@ -1,0 +1,66 @@
+// Over the whole play area, centered, taking no pointer. Almost two seconds in all (a bit longer than the turn notice): in, hold, out.
+:host {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+}
+
+.banner {
+    --cut: 18px;
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 22rem;
+    padding: var(--space-4) var(--space-6);
+    text-align: center;
+    animation: points-banner 1800ms var(--ease-out) both;
+}
+
+.title {
+    justify-content: center;
+    letter-spacing: 0.24em;
+}
+
+.points {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-size: 3rem;
+
+    .nr-icon {
+        width: 2.5rem;
+        height: 2.5rem;
+        background-color: var(--accent-color);
+    }
+
+    .arrow {
+        color: var(--fg-color-muted);
+        font-family: var(--font-display);
+        font-weight: var(--font-weight-bold);
+    }
+}
+
+@keyframes points-banner {
+    0% {
+        opacity: 0;
+        transform: scale(0.94);
+    }
+
+    12% {
+        opacity: 1;
+        transform: none;
+    }
+
+    85% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
+    }
+}

@@ -4,10 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { GameActions } from '../../components/game/game-actions/game-actions';
 import { GameBoard, GameNotice, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
+import { GamePointsBanner } from '../../components/game/game-points-banner/game-points-banner';
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
-import { Z, discardZone, isInstalledZone } from '../../engine/zones';
+import { Z, discardZone, isInstalledZone, scoreZone } from '../../engine/zones';
+import { agendaPoints } from '../../engine/engine';
 import { GameCommands, Label } from '../../components/game/game-commands';
 import { GamePlayer } from '../../components/game/game-player';
 import { HeaderSlotDirective } from '../../directives/header-slot';
@@ -38,6 +40,9 @@ const NOTICE_LEAVE_MS = 320;
  */
 const SKIP_GAME_START = true;
 
+/** How long the notice of points gained stays (ms). */
+const POINTS_BANNER_MS = 1800;
+
 /** How long the notice of a new turn stays (ms). */
 const TURN_BANNER_MS = 1000;
 
@@ -51,7 +56,7 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  */
 @Component({
   selector: 'app-play-page',
-  imports: [GameBoard, GameStatus, GameActions, GameTurnBanner, HeaderSlotDirective, UiIconButton, TranslatePipe],
+  imports: [GameBoard, GameStatus, GameActions, GameTurnBanner, GamePointsBanner, HeaderSlotDirective, UiIconButton, TranslatePipe],
   templateUrl: './play-page.html',
   styleUrl: './play-page.scss',
 })
@@ -87,6 +92,9 @@ export class PlayPage {
   public animateHand = signal(!SKIP_GAME_START);
   /** The notice of a new turn, for a second. */
   public banner = signal<{ turn: number; mine: boolean } | null>(null);
+  /** Agenda points gained, shown for a moment: who, and the count before and after. */
+  public pointsBanner = signal<{ mine: boolean; from: number; to: number } | null>(null);
+  private pointsTimer: ReturnType<typeof setTimeout> | undefined;
   private lastBannerTurn = 0;
   private bannerTimer: ReturnType<typeof setTimeout> | undefined;
   /** Bumped after every command: the session is not a signal, so this is what the views depend on. */
@@ -130,6 +138,13 @@ export class PlayPage {
       });
     });
     this.begin();
+  }
+
+  private showPoints(mine: boolean, from: number, to: number): void {
+    if (to === from) return;
+    clearTimeout(this.pointsTimer);
+    this.pointsBanner.set({ mine, from, to });
+    this.pointsTimer = setTimeout(() => this.pointsBanner.set(null), POINTS_BANNER_MS);
   }
 
   private showBanner(turn: number, mine: boolean): void {
@@ -258,7 +273,26 @@ export class PlayPage {
    */
   private async applyAnimated(command: Command): Promise<void> {
     const board = this.board();
-    console.info('[game] command', command.type, 'board:', !!board, 'stage:', this.stage());
+    // a score: the agenda turns over where it was (a hidden one is rezzed), goes to the score area, and the
+    // points gained are announced
+    if (command.type === 'score' && board && this.stage() === 'play') {
+      const flip = board.prepareFlip(command.objectId);
+      const state = this.session().state;
+      const before = agendaPoints(state, SYSTEM_GATEWAY_CATALOG, 'corp');
+      const first = state.nextObjectId;
+      this.busy.set(true);
+      try {
+        this.apply(command);
+        const next = this.session().state;
+        const landed = Object.values(next.objects).find((o) => o.objectId >= first && o.zone === scoreZone('corp'));
+        if (flip && landed) await board.playScore(flip, landed.objectId);
+        else flip?.clone.remove();
+        this.showPoints(this.side() === 'corp', before, agendaPoints(next, SYSTEM_GATEWAY_CATALOG, 'corp'));
+      } finally {
+        this.busy.set(false);
+      }
+      return;
+    }
     // a rez: the card turns (it narrows away and widens back with its new face)
     if (command.type === 'rez' && board && this.stage() === 'play') {
       const flip = board.prepareFlip(command.objectId);

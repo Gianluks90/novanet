@@ -89,8 +89,10 @@
                     <!-- DOM order: innermost first; the column is turned over, so the innermost is the lowest -->
                     <div class="ice-column">
                         @for (card of server.ice; track card.objectId; let i = $index) {
-                            <div class="ice-slot" [class.run-here]="runAtIce(server, i)">
+                            <div class="ice-slot" [class.run-here]="runAtIce(server, i)" [class.new]="isFadingIn(card.objectId)">
+                                <span class="ice-frame" aria-hidden="true"></span>
                                 <app-game-card [object]="card" [landscape]="true" [attr.data-obj]="card.objectId" [class.fading-in]="isFadingIn(card.objectId)" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
+                                <span class="ice-tag" aria-hidden="true">ICE</span>
                             </div>
                         }
                     </div>
@@ -200,7 +202,7 @@
         <span class="hud-eyebrow">{{ 'game.agendaPoints' | t }}</span>
         <div class="tucked raise">
             @for (card of scored(side); track card.objectId) {
-                <app-game-card [object]="card"></app-game-card>
+                <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.scored-in]="isScoredIn(card.objectId)"></app-game-card>
             }
             <!-- the agenda points: always there, over the agendas scored (or alone while there are none) -->
             <span class="points hud-panel is-quiet is-raised" [title]="'game.agendaPoints' | t">

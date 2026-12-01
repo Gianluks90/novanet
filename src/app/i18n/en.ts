@@ -369,6 +369,7 @@ export const EN = {
   "game.statPoints": "Points",
   "game.statLink": "Link",
   "game.statPrinted": "Printed value",
+  "game.agendaScored": "Agenda scored",
   "game.intro.start": "Start",
   "game.guest": "Guest",
   "game.prompt.thinking": "{0} is deciding…",

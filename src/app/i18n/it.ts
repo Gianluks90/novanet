@@ -371,6 +371,7 @@ export const IT: Record<TranslationKey, string> = {
   "game.statPoints": "Punti",
   "game.statLink": "Link",
   "game.statPrinted": "Valore stampato",
+  "game.agendaScored": "Obiettivo riscosso",
   "game.intro.start": "Inizia",
   "game.guest": "Ospite",
   "game.prompt.thinking": "{0} sta decidendo…",

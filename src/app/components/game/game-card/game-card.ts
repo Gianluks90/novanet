@@ -1,5 +1,5 @@
 import { CdkMenu, CdkMenuItem, CdkMenuTrigger } from '@angular/cdk/menu';
-import { Component, computed, inject, input } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { CardObject, Command } from '../../../engine/types';
 import { CardImage } from '../../card-image/card-image';
 import { CardBack } from '../../card-back/card-back';
@@ -8,6 +8,9 @@ import { TranslationKey } from '../../../i18n/en';
 import { gameCard } from '../game-cards';
 import { GameInteraction } from '../game-interaction';
 import { GamePreview } from '../game-preview';
+
+/** How long the advancement chevrons stay (ms; the CSS has the same). */
+const ADVANCE_MS = 900;
 
 export type CounterKind = 'advancement' | 'virus' | 'power' | 'agenda' | 'credit';
 
@@ -70,6 +73,27 @@ export class GameCard {
 
   protected onLeave(): void {
     this.preview?.object.set(null);
+  }
+
+  /** The advancement effect is showing (a counter of advancement has just gone up). */
+  protected advancing = signal(false);
+  private lastAdvancement: number | null = null;
+  private advanceTimer: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    // a card whose advancement goes up shows a column of chevrons rising along its left side, outside it, for a moment (not when it is
+    // first drawn: only a change that happens while it is on the board)
+    effect(() => {
+      const now = this.object().counters.advancement;
+      untracked(() => {
+        if (this.lastAdvancement !== null && now > this.lastAdvancement) {
+          clearTimeout(this.advanceTimer);
+          this.advancing.set(true);
+          this.advanceTimer = setTimeout(() => this.advancing.set(false), ADVANCE_MS);
+        }
+        this.lastAdvancement = now;
+      });
+    });
   }
 
   public selected = input<boolean>(false);

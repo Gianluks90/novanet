@@ -1,3 +1,5 @@
+@use '../../../../styles/hud-mixins' as hud;
+
 // The board: the two halves side by side, each in an opaque panel (the
 // background of the page is rich: nothing is drawn straight on it). The card width is the one size
 // everything follows (cards are 2:3). The host is the size container, so the unit follows the room
@@ -316,9 +318,6 @@
     }
 }
 
-// where the Runner is in the run: an outline on the piece of ice (or on the server, once past all the
-// ice) and an arrow on the right, from where the Runner comes
-.ice-slot,
 // a server the Runner can run on: its caption is a button (outline drawn inside, so the column keeps
 // its width)
 .run-btn {
@@ -341,6 +340,9 @@
     }
 }
 
+// where the Runner is in the run: an outline on the piece of ice (or on the server, once past all the
+// ice) and an arrow on the right, from where the Runner comes
+.ice-slot,
 .server-head {
     position: relative;
 
@@ -360,8 +362,58 @@
     }
 }
 
+// a piece of ice: the card in a frame a little bigger than it (5px all round), and a label "ICE" at the
+// bottom right over the card. A piece that has just been installed gets its frame and label only once the
+// card has landed (`.new` while it arrives; they fade in when it goes).
 .ice-slot {
     display: flex;
+
+    // the frame: an accent outline with two chamfered corners (the kit's shape), drawn behind the card
+    .ice-frame {
+        --cut: 8px;
+
+        position: absolute;
+        inset: -5px;
+        background: color-mix(in srgb, var(--accent-color) 70%, transparent);
+        pointer-events: none;
+        transition: opacity 250ms var(--ease-out);
+        @include hud.shape(var(--cut), var(--cut));
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: 1px;
+            background: var(--panel-bg);
+            @include hud.shape(calc(var(--cut) - 0.586px), calc(var(--cut) - 0.586px));
+        }
+    }
+
+    .ice-tag {
+        position: absolute;
+        right: -5px;
+        bottom: -5px;
+        z-index: 9;
+        padding: 0 var(--space-2);
+        background: var(--accent-color);
+        color: var(--on-accent);
+        font-family: var(--font-display);
+        font-size: var(--font-size-label);
+        font-weight: var(--font-weight-bold);
+        letter-spacing: 0.12em;
+        line-height: 1.5;
+        pointer-events: none;
+        transition: opacity 250ms var(--ease-out);
+    }
+
+    &.new .ice-frame,
+    &.new .ice-tag {
+        opacity: 0;
+    }
+
+    // the run's outline goes outside the frame
+    &.run-here {
+        outline-offset: 7px;
+    }
 }
 
 // the caption of a server: the same as the labels of the Runner's piles (.pile-label). It always
@@ -389,7 +441,14 @@
     display: flex;
     flex-direction: column-reverse;
     align-items: center;
-    gap: var(--space-1);
+    // room for each piece's frame (5px beyond the card) and for its label
+    gap: var(--space-3);
+
+    // the tokens of the server's cards are listed over their top edge, so the first piece of ice, the
+    // one over the server, stands a bigger gap away from it
+    &:has(.ice-slot) {
+        margin-bottom: 1.4rem;
+    }
 }
 
 // ---- piles
@@ -1177,4 +1236,10 @@ app-game-card.flip-in {
     to {
         transform: none;
     }
+}
+
+// an agenda scored: it comes down into the score area after its old face has narrowed away and its new face
+// has been shown over the server (300ms + 1000ms, see `playScore`)
+app-game-card.scored-in {
+    animation: card-fade-in 350ms var(--ease-out) 1300ms both;
 }

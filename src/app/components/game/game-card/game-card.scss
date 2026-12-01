@@ -54,31 +54,33 @@ app-card-back {
     outline-offset: 2px;
 }
 
-// counters, along the bottom edge of the card
+// counters: listed just above the top edge of the card, at the right, each an icon and its value; hovering
+// one says what it is (its `title`). The highest z-index of the card.
 .counters {
     position: absolute;
-    left: 0;
     right: 0;
-    bottom: 3px;
+    bottom: calc(100% + 3px);
+    z-index: 10;
     display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 2px;
-    pointer-events: none;
+    justify-content: flex-end;
+    gap: 3px;
 }
 
 .counter {
     display: inline-flex;
     align-items: center;
-    gap: 1px;
-    padding: 0 4px 0 2px;
+    gap: 2px;
+    padding: 0 5px 0 3px;
     background: var(--panel-bg);
     border: 1px solid var(--accent-color);
     color: var(--fg-color);
     font-family: var(--font-display);
     font-size: var(--font-size-label);
     font-weight: var(--font-weight-bold);
-    line-height: 1.4;
+    line-height: 1.5;
+    cursor: help;
+    // a token that appears comes in from above, next to the card
+    animation: counter-in 300ms var(--ease-out) both;
 
     .material-symbols-rounded {
         font-size: .875rem;
@@ -89,6 +91,70 @@ app-card-back {
         width: .875rem;
         height: .875rem;
         background-color: var(--accent-color);
+    }
+}
+
+@keyframes counter-in {
+    from {
+        opacity: 0;
+        transform: translateY(-14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// advancement: along the whole left side of the card, outside it, a column of chevrons rises (accent, masked by
+// a chevron pattern) and fades: obvious, and it leaves the card itself alone
+.advance-side {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -1rem;
+    width: .8rem;
+    z-index: 9;
+    overflow: hidden;
+    pointer-events: none;
+    animation: side-fade 900ms ease-out both;
+
+    &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 200%;
+        background: var(--accent-color);
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 26'%3E%3Cpath d='M3 21 L20 6 L37 21' fill='none' stroke='black' stroke-width='6' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-y 0 0 / 100% 1rem;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 26'%3E%3Cpath d='M3 21 L20 6 L37 21' fill='none' stroke='black' stroke-width='6' stroke-linejoin='miter'/%3E%3C/svg%3E") repeat-y 0 0 / 100% 1rem;
+        animation: side-up 900ms ease-in both;
+    }
+}
+
+@keyframes side-up {
+    from {
+        transform: translateY(0);
+    }
+
+    to {
+        transform: translateY(-50%);
+    }
+}
+
+@keyframes side-fade {
+    0% {
+        opacity: 0;
+    }
+
+    20%,
+    75% {
+        opacity: 1;
+    }
+
+    100% {
+        opacity: 0;
     }
 }
 

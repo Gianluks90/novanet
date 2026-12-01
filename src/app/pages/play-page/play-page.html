@@ -20,3 +20,7 @@
 @if (banner(); as b) {
     <app-game-turn-banner [turn]="b.turn" [mine]="b.mine"></app-game-turn-banner>
 }
+
+@if (pointsBanner(); as p) {
+    <app-game-points-banner [mine]="p.mine" [from]="p.from" [to]="p.to"></app-game-points-banner>
+}

@@ -75,6 +75,8 @@ const INSTALL_OUT_MS = 350;
 const INSTALL_IN_MS = 350;
 /** One half of a flip (a rez): the old face narrows away, the new face widens back (ms; the CSS has the same). */
 const FLIP_MS = 300;
+/** The new face of a scored agenda widens, stays and fades (ms); the CSS delays the agenda in the score area by FLIP_MS + this. */
+const SCORE_FACE_MS = 1000;
 
 const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
@@ -87,6 +89,8 @@ export interface InstallPlan {
   top: number;
   width: number;
   height: number;
+  /** The card could not be seen by the viewer (a back). */
+  hidden?: boolean;
 }
 
 /** A card of a hand, as the deal and the draws know it. */
@@ -259,6 +263,9 @@ export class GameBoard {
   /** Cards just put in the rig: they come in from the right once their row has opened. */
   private slidingIn = signal<ReadonlySet<number>>(new Set());
   protected isSlidingIn = (id: number) => this.slidingIn().has(id);
+  /** Agendas just scored: they come down into the score area once the face has been shown. */
+  private scoredIn = signal<ReadonlySet<number>>(new Set());
+  protected isScoredIn = (id: number) => this.scoredIn().has(id);
   /** Cards being rezzed: their new face turns in after the old one has turned away. */
   private flippingIn = signal<ReadonlySet<number>>(new Set());
   protected isFlippingIn = (id: number) => this.flippingIn().has(id);
@@ -603,7 +610,6 @@ export class GameBoard {
     ];
     // the opponent's hand is backs, not told apart: the last one goes
     const source = candidates.at(-1);
-    console.info('[game] install: hand card', source ? 'found' : 'NOT found', objectId, side);
     if (!source) return null;
     const r = source.getBoundingClientRect();
     const clone = source.cloneNode(true) as HTMLElement;
@@ -656,7 +662,6 @@ export class GameBoard {
    */
   public prepareFlip(objectId: number): InstallPlan | null {
     const source = this.host.querySelector<HTMLElement>(`[data-obj="${objectId}"]`);
-    console.info('[game] flip: card', source ? 'found' : 'NOT found', objectId);
     if (!source) return null;
     const r = source.getBoundingClientRect();
     const clone = source.cloneNode(true) as HTMLElement;
@@ -672,7 +677,8 @@ export class GameBoard {
       transformOrigin: 'center',
     });
     document.body.appendChild(clone);
-    return { objectId, clone, left: r.left, top: r.top, width: r.width, height: r.height };
+    const hidden = (this.view().objects[objectId]?.cardId ?? '') === '';
+    return { objectId, clone, left: r.left, top: r.top, width: r.width, height: r.height, hidden };
   }
 
   /**
@@ -692,6 +698,61 @@ export class GameBoard {
     this.flippingIn.update((set) => {
       const next = new Set(set);
       next.delete(plan.objectId);
+      return next;
+    });
+  }
+
+  /**
+   * A score: the agenda is a new object in the score area (the Corp's). Its old face (a copy, from
+   * `prepareFlip`) narrows away from right and left; the new face widens back in the same place, stays a
+   * moment and fades; then the agenda comes down from above into the score area. Resolves when it is there.
+   */
+  public async playScore(plan: InstallPlan, landedId: number): Promise<void> {
+    this.scoredIn.update((set) => new Set(set).add(landedId));
+    const narrow = plan.clone.animate(
+      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+      { duration: FLIP_MS, easing: 'ease-in', fill: 'forwards' },
+    );
+    await narrow.finished.catch(() => undefined);
+    plan.clone.remove();
+    // the new face: a copy of the card as it is now in the score area, put where the agenda was
+    let dest: HTMLElement | null = null;
+    for (let frame = 0; frame < 40 && !dest; frame++) {
+      await nextFrame();
+      dest = this.host.querySelector<HTMLElement>(`[data-obj="${landedId}"]`);
+    }
+    if (dest) {
+      const face = dest.cloneNode(true) as HTMLElement;
+      face.classList.remove('scored-in');
+      Object.assign(face.style, {
+        position: 'fixed',
+        left: `${plan.left}px`,
+        top: `${plan.top}px`,
+        width: `${plan.width}px`,
+        height: `${plan.height}px`,
+        margin: '0',
+        zIndex: '5000',
+        pointerEvents: 'none',
+        transformOrigin: 'center',
+      });
+      document.body.appendChild(face);
+      const shown = face.animate(
+        [
+          { transform: 'scaleX(0)', opacity: 1, offset: 0 },
+          { transform: 'scaleX(1)', opacity: 1, offset: 0.25 },
+          { transform: 'scaleX(1)', opacity: 1, offset: 0.8 },
+          { transform: 'scaleX(1)', opacity: 0, offset: 1 },
+        ],
+        { duration: SCORE_FACE_MS, easing: 'ease-out', fill: 'forwards' },
+      );
+      await shown.finished.catch(() => undefined);
+      face.remove();
+    }
+    // the agenda in the score area comes down (its own delay is the time the two steps above take)
+    await new Promise<void>((resolve) => setTimeout(resolve, INSTALL_IN_MS));
+    this.scoredIn.update((set) => {
+      const next = new Set(set);
+      next.delete(landedId);
       return next;
     });
   }
