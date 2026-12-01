@@ -18,4 +18,6 @@ export class GamePointsBanner {
   public mine = input.required<boolean>();
   public from = input.required<number>();
   public to = input.required<number>();
+  /** The agenda was stolen by the Runner (else scored by the Corp). */
+  public stolen = input(false);
 }

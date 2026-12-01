@@ -1270,3 +1270,8 @@ app-game-card.flip-in {
 app-game-card.scored-in {
     animation: card-fade-in 350ms var(--ease-out) 1300ms both;
 }
+
+// a card that will arrive in its turn (see `GameBoard.hold`)
+app-game-card.held {
+    opacity: 0;
+}

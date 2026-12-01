@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { GameActions } from '../../components/game/game-actions/game-actions';
 import { GameBoard, GameNotice, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
+import { BreachShown } from '../../components/game/game-breach/game-breach';
 import { GamePointsBanner } from '../../components/game/game-points-banner/game-points-banner';
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
@@ -41,6 +42,11 @@ const NOTICE_LEAVE_MS = 320;
  * the mulligans) and begin at turn 1 with both hands kept. Set it to `false` to see the start again.
  */
 const SKIP_GAME_START = true;
+
+/** The breach panel: how long it shows before the first card, on each card accessed, and after the last one (ms). */
+const BREACH_OPEN_MS = 900;
+const ACCESS_MS = 1300;
+const BREACH_CLOSE_MS = 900;
 
 /** How long the notice of points gained stays (ms). */
 const POINTS_BANNER_MS = 1800;
@@ -98,7 +104,9 @@ export class PlayPage {
   /** The notice of a new turn, for a second. */
   public banner = signal<{ turn: number; mine: boolean } | null>(null);
   /** Agenda points gained, shown for a moment: who, and the count before and after. */
-  public pointsBanner = signal<{ mine: boolean; from: number; to: number } | null>(null);
+  /** The breach being shown (see `playBreach`). */
+  public breachShown = signal<BreachShown | null>(null);
+  public pointsBanner = signal<{ mine: boolean; from: number; to: number; stolen: boolean } | null>(null);
   private pointsTimer: ReturnType<typeof setTimeout> | undefined;
   private lastBannerTurn = 0;
   /** The turn whose notice has been waited for (see `runBots`). */
@@ -147,10 +155,10 @@ export class PlayPage {
     this.begin();
   }
 
-  private showPoints(mine: boolean, from: number, to: number): void {
+  private showPoints(mine: boolean, from: number, to: number, stolen = false): void {
     if (to === from) return;
     clearTimeout(this.pointsTimer);
-    this.pointsBanner.set({ mine, from, to });
+    this.pointsBanner.set({ mine, from, to, stolen });
     this.pointsTimer = setTimeout(() => this.pointsBanner.set(null), POINTS_BANNER_MS);
   }
 
@@ -286,6 +294,108 @@ export class PlayPage {
    * commands from the player meanwhile). Other commands are just applied (for now).
    */
   private async applyAnimated(command: Command): Promise<void> {
+    const state = this.session().state;
+    const first = state.nextObjectId;
+    const points = agendaPoints(state, SYSTEM_GATEWAY_CATALOG, 'runner');
+    this.captured = [];
+    await this.animateCommand(command);
+    await this.playBreach(this.captured, first, points);
+  }
+
+  /** The events of the command being given (what `apply` got back), for `playBreach`. */
+  private captured: GameEvent[] = [];
+  /** The card of the last access (its place in the breach panel), for the steal or trash that follows. */
+  private lastAccess: number | null = null;
+
+  /**
+   * Replays what a command did to a breach, step by step (the engine resolves a whole run in one command,
+   * so the state is already the last one): the breach panel opens, each card accessed turns over in it,
+   * and an agenda stolen or a card trashed leaves it for its place. Cards that are going to arrive are held
+   * out of sight until their turn. Leaves the panel open while the engine waits for a decision of the breach.
+   */
+  private async playBreach(events: GameEvent[], first: number, points: number): Promise<void> {
+    const board = this.board();
+    const generation = this.generation;
+    const relevant = events.some(
+      (e) => e.type === 'breach' || e.type === 'access' || e.type === 'steal' || (e.type === 'trash' && e.detail === 'accessed'),
+    );
+    const after = this.session().state;
+    if (!board || this.stage() !== 'play') {
+      this.breachShown.set(null);
+      return;
+    }
+    if (!relevant) {
+      if (this.breachShown() && !after.breach) await this.closeBreach(generation);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      // the objects the breach creates elsewhere: stolen agendas, and the cards trashed after an access
+      const used = new Set<number>();
+      const trashTargets = events
+        .filter((e) => e.type === 'trash' && e.detail === 'accessed')
+        .map((e) => {
+          const target = Object.values(after.objects).find(
+            (o) => o.objectId >= first && !used.has(o.objectId) && o.zone === discardZone('corp') && o.cardId === e.cardId,
+          );
+          if (target) used.add(target.objectId);
+          return target?.objectId;
+        });
+      const stolen = events.filter((e) => e.type === 'steal' && e.objectId !== undefined).map((e) => e.objectId as number);
+      const targets = [...stolen, ...trashTargets.filter((id): id is number => id !== undefined)];
+      board.holdBack(targets);
+
+      const hiddenFromViewer = (server?: string) => this.side() === 'corp' && server === 'rd';
+      let running = points;
+      let trashed = 0;
+      for (const e of events) {
+        if (generation !== this.generation) return;
+        if (e.type === 'breach' && e.server) {
+          this.breachShown.set({ server: e.server, cards: [] });
+          await sleep(BREACH_OPEN_MS);
+        } else if (e.type === 'access' && e.objectId !== undefined) {
+          const server = e.server ?? this.breachShown()?.server ?? '';
+          const card = { objectId: e.objectId, cardId: hiddenFromViewer(server) ? '' : (e.cardId ?? '') };
+          this.breachShown.update((b) => ({ server: b?.server ?? server, cards: [...(b?.cards ?? []), card] }));
+          this.lastAccess = e.objectId;
+          await sleep(ACCESS_MS);
+        } else if (e.type === 'steal' && e.objectId !== undefined) {
+          await this.leavePanel(e.objectId);
+          const gained = SYSTEM_GATEWAY_CATALOG[e.cardId ?? '']?.agendaPoints ?? 0;
+          this.showPoints(this.side() === 'runner', running, running + gained, true);
+          running += gained;
+        } else if (e.type === 'trash' && e.detail === 'accessed') {
+          const target = trashTargets[trashed++];
+          if (target !== undefined) await this.leavePanel(target);
+        }
+      }
+      for (const id of targets) board.release(id);
+      if (!this.session().state.breach) await this.closeBreach(generation);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** The card of the last access leaves the panel and goes to its place (the new object `landedId`). */
+  private async leavePanel(landedId: number): Promise<void> {
+    const board = this.board();
+    const access = this.lastAccess;
+    this.lastAccess = null;
+    const plan = board && access !== null ? board.prepareFlip(access, 'data-seen') : null;
+    if (!board || !plan) {
+      board?.release(landedId);
+      return;
+    }
+    this.breachShown.update((b) => (b ? { ...b, cards: b.cards.filter((c) => c.objectId !== access) } : b));
+    await board.playInstall(plan, landedId, 'fade');
+  }
+
+  private async closeBreach(generation: number): Promise<void> {
+    await sleep(BREACH_CLOSE_MS);
+    if (generation === this.generation) this.breachShown.set(null);
+  }
+
+  private async animateCommand(command: Command): Promise<void> {
     const board = this.board();
     // a score: the agenda turns over where it was (a hidden one is rezzed), goes to the score area, and the
     // points gained are announced
@@ -350,6 +460,7 @@ export class PlayPage {
     const before = this.session().state;
     const result = this.session().submit(command);
     if (!result.ok) console.error('[game]', result.error);
+      this.captured.push(...result.events);
     this.tick.update((n) => n + 1);
   }
 
@@ -377,6 +488,7 @@ export class PlayPage {
     this.lastBannerTurn = 0;
     this.pausedTurn = 0;
     this.banner.set(null);
+    this.breachShown.set(null);
     this.begin();
     return true;
   }

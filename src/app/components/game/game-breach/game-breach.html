@@ -1,0 +1,18 @@
+@if (breach(); as b) {
+    <div class="breach hud-panel is-quiet is-raised" role="status">
+        <span class="hud-tab">{{ 'game.breach.title' | t }}</span>
+        <span class="server hud-eyebrow">{{ b.server.key | t: b.server.args }}</span>
+        <div class="cards">
+            @for (card of b.cards; track card.objectId) {
+                <div class="slot seen" [class.current]="card.current">
+                    <app-game-card [object]="card" [attr.data-seen]="card.objectId"></app-game-card>
+                </div>
+            }
+            @for (n of b.backs; track n) {
+                <button type="button" class="slot back" [disabled]="!reveal()" [title]="'game.breach.reveal' | t" (click)="onReveal()">
+                    <app-card-back side="corp"></app-card-back>
+                </button>
+            }
+        </div>
+    </div>
+}

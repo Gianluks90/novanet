@@ -24,6 +24,7 @@ import { TranslatePipe } from '../../../i18n/translate-pipe';
 import { TranslationKey } from '../../../i18n/en';
 import { CardBack } from '../../card-back/card-back';
 import { CardImage } from '../../card-image/card-image';
+import { BreachShown, GameBreach } from '../game-breach/game-breach';
 import { GameCard } from '../game-card/game-card';
 import { GamePresentation } from '../game-presentation/game-presentation';
 import { GameCardDetail } from '../game-card-detail/game-card-detail';
@@ -187,7 +188,7 @@ interface Panel {
  */
 @Component({
   selector: 'app-game-board',
-  imports: [GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
+  imports: [GameBreach, GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
   providers: [GamePreview, GameInteraction],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
@@ -283,6 +284,20 @@ export class GameBoard {
   /** Cards just put in the rig: they come in from the right once their row has opened. */
   private slidingIn = signal<ReadonlySet<number>>(new Set());
   protected isSlidingIn = (id: number) => this.slidingIn().has(id);
+  /** Cards the page knows will arrive (a stolen agenda, a card trashed from an access) but whose turn has not come yet: kept out of sight. */
+  private held = signal<ReadonlySet<number>>(new Set());
+  protected isHeld = (id: number) => this.held().has(id);
+  public holdBack(ids: number[]): void {
+    if (ids.length > 0) this.held.update((set) => new Set([...set, ...ids]));
+  }
+  public release(id: number): void {
+    this.held.update((set) => {
+      const next = new Set(set);
+      next.delete(id);
+      return next;
+    });
+  }
+
   /** Agendas just scored: they come down into the score area once the face has been shown. */
   private scoredIn = signal<ReadonlySet<number>>(new Set());
   protected isScoredIn = (id: number) => this.scoredIn().has(id);
@@ -334,6 +349,8 @@ export class GameBoard {
   public thinking = input<Side | null>(null);
   /** What the players have just done, shown as notifications at the top of the half of whoever did it. */
   public notices = input<GameNotice[]>([]);
+  /** The breach being shown (the cards accessed), driven by the page from the events of the commands. */
+  public breach = input<BreachShown | null>(null);
 
   /** Who plays each side, for the presentation (the profile bar at the foot of each half). */
   public players = input<Partial<Record<Side, GamePlayer>>>({});
@@ -658,6 +675,7 @@ export class GameBoard {
   public async playInstall(plan: InstallPlan, landedId: number, kind: 'fade' | 'slide' = 'fade'): Promise<void> {
     const arriving = kind === 'slide' ? this.slidingIn : this.fadingIn;
     arriving.update((set) => new Set(set).add(landedId));
+    this.release(landedId);
     const animation = plan.clone.animate(
       [
         { opacity: 1, transform: 'translateY(0px)' },
@@ -680,8 +698,8 @@ export class GameBoard {
    * A rez, first part: a copy of the card as it is (its old face) is kept on screen over it.
    * Call it before giving the engine the command.
    */
-  public prepareFlip(objectId: number): InstallPlan | null {
-    const source = this.host.querySelector<HTMLElement>(`[data-obj="${objectId}"]`);
+  public prepareFlip(objectId: number, attr = 'data-obj'): InstallPlan | null {
+    const source = this.host.querySelector<HTMLElement>(`[${attr}="${objectId}"]`);
     if (!source) return null;
     const r = source.getBoundingClientRect();
     const clone = source.cloneNode(true) as HTMLElement;

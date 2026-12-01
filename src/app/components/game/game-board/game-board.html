@@ -4,7 +4,7 @@
         <div class="pile-card" [attr.data-deck]="pile.setup ? pile.side : null">
             @if (pile.top) {
                 <app-game-card [object]="pile.top" [landscape]="pile.topSideways" [attr.data-obj]="pile.top.objectId"
-                    [class.fading-in]="isFadingIn(pile.top.objectId)"></app-game-card>
+                    [class.fading-in]="isFadingIn(pile.top.objectId)" [class.held]="isHeld(pile.top.objectId)"></app-game-card>
             } @else if (deckCount(pile) > 0) {
                 <div class="pile-back"><app-card-back [side]="pile.side"></app-card-back></div>
             } @else {
@@ -202,7 +202,7 @@
         <span class="hud-eyebrow">{{ 'game.agendaPoints' | t }}</span>
         <div class="tucked raise" (pointermove)="lift($event)" (pointerleave)="lift($event)">
             @for (card of scored(side); track card.objectId) {
-                <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.scored-in]="isScoredIn(card.objectId)"></app-game-card>
+                <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.scored-in]="isScoredIn(card.objectId)" [class.fading-in]="isFadingIn(card.objectId)" [class.held]="isHeld(card.objectId)"></app-game-card>
             }
             <!-- the agenda points: always there, over the agendas scored (or alone while there are none) -->
             <span class="points hud-panel is-quiet is-raised" [title]="'game.agendaPoints' | t">
@@ -275,6 +275,10 @@
         [attr.aria-label]="'game.intro.start' | t" [title]="'game.intro.start' | t" (click)="start.emit()">
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
     </button>
+
+    @if (breach(); as shown) {
+        <app-game-breach [shown]="shown" [view]="view()"></app-game-breach>
+    }
 
     @if (preview(); as card) {
         <div class="preview hud-panel is-quiet is-raised" [class.on-right]="previewOnRight()" aria-hidden="true">
