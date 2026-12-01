@@ -7,6 +7,7 @@ import { GameStatus } from '../../components/game/game-status/game-status';
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
+import { Z, discardZone, isInstalledZone } from '../../engine/zones';
 import { GameCommands, Label } from '../../components/game/game-commands';
 import { GamePlayer } from '../../components/game/game-player';
 import { HeaderSlotDirective } from '../../directives/header-slot';
@@ -25,7 +26,7 @@ import { UiIconButton } from '../../ui';
 
 /** How long a bot "thinks" before a decision (ms), and how long what it decided stays in its bar. */
 const THINK_MULLIGAN_MS = 1300;
-const THINK_MS = 600;
+const THINK_MS = 3000;
 const NOTICE_MS = 3200;
 /** How many notifications are kept at most, and how long one takes to close (ms). */
 const NOTICES_MAX = 4;
@@ -184,7 +185,7 @@ export class PlayPage {
       await board.playShuffle(command.player);
       this.busy.set(false);
     } else {
-      this.apply(command);
+      await this.applyAnimated(command);
     }
     await this.runBots();
   }
@@ -227,8 +228,8 @@ export class PlayPage {
         } else {
           // what it does is told in its bar, from what the player may know (the view before the command)
           const line = this.commands.describe(this.view(), command, this.players()[side].name ?? '');
-          this.apply(command);
           if (line) this.announce(side, line);
+          await this.applyAnimated(command);
         }
       }
     } finally {
@@ -249,6 +250,52 @@ export class PlayPage {
         if (generation === this.generation) this.notices.update((all) => all.filter((n) => n.id !== id));
       }, NOTICE_LEAVE_MS);
     }, NOTICE_MS);
+  }
+
+  /**
+   * Gives the engine a command, showing what it moves: an install flies from the hand to its place (no
+   * commands from the player meanwhile). Other commands are just applied (for now).
+   */
+  private async applyAnimated(command: Command): Promise<void> {
+    const board = this.board();
+    console.info('[game] command', command.type, 'board:', !!board, 'stage:', this.stage());
+    // a rez: the card turns (it narrows away and widens back with its new face)
+    if (command.type === 'rez' && board && this.stage() === 'play') {
+      const flip = board.prepareFlip(command.objectId);
+      if (flip) {
+        this.busy.set(true);
+        try {
+          this.apply(command);
+          await board.playFlip(flip);
+        } finally {
+          this.busy.set(false);
+        }
+        return;
+      }
+    }
+    // a card leaving the hand: installed, played or discarded (to Archives / the heap)
+    const leavesHand = command.type === 'install' || command.type === 'play' || command.type === 'discard';
+    const plan = leavesHand && board && this.stage() === 'play' ? board.prepareInstall(command.objectId, command.player) : null;
+    if (!plan || !board) {
+      this.apply(command);
+      return;
+    }
+    this.busy.set(true);
+    try {
+      // a card that changes zone is a new object with a new id: the installed one is the new object that
+      // is installed now, of the same player
+      const first = this.session().state.nextObjectId;
+      this.apply(command);
+      const destination = (zone: string) =>
+        command.type === 'install' ? isInstalledZone(zone) : zone === discardZone(command.player);
+      const landed = Object.values(this.session().state.objects).find(
+        (o) => o.objectId >= first && o.owner === command.player && destination(o.zone),
+      );
+      if (landed) await board.playInstall(plan, landed.objectId, landed.zone === Z.rig ? 'slide' : 'fade');
+      else plan.clone.remove();
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   private apply(command: Command): void {

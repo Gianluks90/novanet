@@ -823,7 +823,7 @@
     inset: 0;
     transform-style: preserve-3d;
     --flip: 180deg;
-    animation: hand-fly 650ms cubic-bezier(0.25, 0.1, 0.25, 1) var(--delay, 0ms) both;
+    animation: hand-fly 450ms var(--ease-out) var(--delay, 0ms) both;
 }
 
 .flyer-face {
@@ -859,17 +859,15 @@
     }
 }
 
+// a card drawn: it comes down from above into the hand, turning from its back to its face if it is seen
 @keyframes hand-fly {
     0% {
-        transform: translate(var(--dx), var(--dy)) scale(var(--s0, 1)) rotateY(var(--flip));
-    }
-
-    50% {
-        transform: translate(calc(var(--dx) * 0.5), calc(var(--dy) * 0.5 - 2.5rem)) scale(1.08)
-            rotateY(calc(var(--flip) * 0.5));
+        opacity: 0;
+        transform: translateY(-48px) rotateY(var(--flip));
     }
 
     100% {
+        opacity: 1;
         transform: none;
     }
 }
@@ -1102,5 +1100,81 @@
 
     to {
         opacity: 0.55;
+    }
+}
+
+// ---- a card put on the table, in Archives or the heap: the card of the hand rises and fades out (a copy,
+// animated by `playInstall`); then the card at its destination comes down from above, drawn invisible from
+// the first render (`both` holds it until its delay is over)
+app-game-card.fading-in {
+    animation: card-fade-in 350ms var(--ease-out) 350ms both;
+}
+
+@keyframes card-fade-in {
+    from {
+        opacity: 0;
+        transform: translateY(-48px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// a program, hardware or resource: once the hand card has gone, its row opens if it was empty (the card is
+// as tall as it grows) and only then it comes in from the right
+app-game-card.sliding-in {
+    animation: card-slide-in 350ms var(--ease-out) 350ms both;
+
+    &.expands {
+        animation: card-slide-in-open 700ms var(--ease-out) 350ms both;
+    }
+}
+
+@keyframes card-slide-in {
+    from {
+        opacity: 0;
+        transform: translateX(120px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@keyframes card-slide-in-open {
+    0% {
+        max-height: 0;
+        opacity: 0;
+        transform: translateX(120px);
+    }
+
+    45% {
+        max-height: 10rem;
+        opacity: 0;
+        transform: translateX(120px);
+    }
+
+    100% {
+        max-height: 10rem;
+        opacity: 1;
+        transform: none;
+    }
+}
+
+// a rez: the new face widens from nothing after the old one (a copy) has narrowed away
+app-game-card.flip-in {
+    animation: card-flip-in 300ms var(--ease-out) 300ms both;
+}
+
+@keyframes card-flip-in {
+    from {
+        transform: scaleX(0);
+    }
+
+    to {
+        transform: none;
     }
 }

@@ -3,7 +3,8 @@
     <div class="pile" [class.setup-item]="pile.setup">
         <div class="pile-card" [attr.data-deck]="pile.setup ? pile.side : null">
             @if (pile.top) {
-                <app-game-card [object]="pile.top" [landscape]="pile.topSideways"></app-game-card>
+                <app-game-card [object]="pile.top" [landscape]="pile.topSideways" [attr.data-obj]="pile.top.objectId"
+                    [class.fading-in]="isFadingIn(pile.top.objectId)"></app-game-card>
             } @else if (deckCount(pile) > 0) {
                 <div class="pile-back"><app-card-back [side]="pile.side"></app-card-back></div>
             } @else {
@@ -89,7 +90,7 @@
                     <div class="ice-column">
                         @for (card of server.ice; track card.objectId; let i = $index) {
                             <div class="ice-slot" [class.run-here]="runAtIce(server, i)">
-                                <app-game-card [object]="card" [landscape]="true"></app-game-card>
+                                <app-game-card [object]="card" [landscape]="true" [attr.data-obj]="card.objectId" [class.fading-in]="isFadingIn(card.objectId)" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
                             </div>
                         }
                     </div>
@@ -105,7 +106,7 @@
                         @if (server.root.length > 0) {
                             <div class="root">
                                 @for (card of server.root; track card.objectId) {
-                                    <app-game-card [object]="card"></app-game-card>
+                                    <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.fading-in]="isFadingIn(card.objectId)" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
                                 }
                             </div>
                         }
@@ -145,7 +146,8 @@
                     <span class="rig-label hud-eyebrow">{{ group.label | t }}</span>
                     <div class="rig-cards">
                         @for (card of group.cards; track card.objectId) {
-                            <app-game-card [object]="card"></app-game-card>
+                            <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.sliding-in]="isSlidingIn(card.objectId)"
+                                [class.expands]="group.cards.length === 1" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
                         }
                     </div>
                 </div>

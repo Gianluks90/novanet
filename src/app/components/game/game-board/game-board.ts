@@ -70,6 +70,25 @@ interface Flyer {
   delay: number;
 }
 
+/** An install, a play, a discard: the hand card rises and fades out, then the card at its destination fades in (ms; the CSS has the same). */
+const INSTALL_OUT_MS = 350;
+const INSTALL_IN_MS = 350;
+/** One half of a flip (a rez): the old face narrows away, the new face widens back (ms; the CSS has the same). */
+const FLIP_MS = 300;
+
+const nextFrame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+/** An install about to happen: a copy of the hand card, kept on screen to fly (see `prepareInstall`). */
+export interface InstallPlan {
+  objectId: number;
+  /** The copy (outside the board, over everything) and where the hand card was (client coordinates). */
+  clone: HTMLElement;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 /** A card of a hand, as the deal and the draws know it. */
 interface HandKey {
   key: string;
@@ -234,6 +253,15 @@ export class GameBoard {
   private left = signal<ReadonlySet<string>>(new Set());
   private launched = new Set<string>();
   protected flyers = signal<Flyer[]>([]);
+  /** Cards just installed: drawn faded out at their place, and faded in after the hand card has gone. */
+  private fadingIn = signal<ReadonlySet<number>>(new Set());
+  protected isFadingIn = (id: number) => this.fadingIn().has(id);
+  /** Cards just put in the rig: they come in from the right once their row has opened. */
+  private slidingIn = signal<ReadonlySet<number>>(new Set());
+  protected isSlidingIn = (id: number) => this.slidingIn().has(id);
+  /** Cards being rezzed: their new face turns in after the old one has turned away. */
+  private flippingIn = signal<ReadonlySet<number>>(new Set());
+  protected isFlippingIn = (id: number) => this.flippingIn().has(id);
   protected leavers = signal<Leaver[]>([]);
   protected shuffles = signal<Shuffle[]>([]);
   /** The cards of the hand that are gathering and rising (their real element is hidden meanwhile). */
@@ -298,6 +326,8 @@ export class GameBoard {
         this.flyers.set([]);
         this.leavers.set([]);
         this.shuffles.set([]);
+        this.slidingIn.set(new Set());
+        this.flippingIn.set(new Set());
         this.hiding.set(new Set());
         this.hold.set(false);
       });
@@ -562,6 +592,111 @@ export class GameBoard {
   }
 
   /**
+   * An install, first part. Called *before* the engine takes the command: takes a copy of the hand card
+   * and keeps it on screen, over everything, where the card was (the real one is about to leave the
+   * hand). `null` when the card cannot be found.
+   */
+  public prepareInstall(objectId: number, side: Side): InstallPlan | null {
+    const mine = side === this.viewer();
+    const candidates = [
+      ...this.host.querySelectorAll<HTMLElement>(mine ? `[data-hand="${objectId}"]` : `[data-hand-opp^="${side}:"]`),
+    ];
+    // the opponent's hand is backs, not told apart: the last one goes
+    const source = candidates.at(-1);
+    console.info('[game] install: hand card', source ? 'found' : 'NOT found', objectId, side);
+    if (!source) return null;
+    const r = source.getBoundingClientRect();
+    const clone = source.cloneNode(true) as HTMLElement;
+    Object.assign(clone.style, {
+      position: 'fixed',
+      left: `${r.left}px`,
+      top: `${r.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+      margin: '0',
+      zIndex: '5000',
+      pointerEvents: 'none',
+      transformOrigin: 'center',
+    });
+    document.body.appendChild(clone);
+    return { objectId, clone, left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+
+  /**
+   * An install, second part. Called right after the engine took the command, in the same turn (before the
+   * board is drawn again). `landedId` is the card that now stands where it was installed: a card changing
+   * zone becomes a *new object* with a new id, so it is not the id of the command. The copy of the hand
+   * card rises and fades out; then the card at its destination fades in (it is drawn already faded out:
+   * `.fading-in`). Resolves when both are done.
+   */
+  public async playInstall(plan: InstallPlan, landedId: number, kind: 'fade' | 'slide' = 'fade'): Promise<void> {
+    const arriving = kind === 'slide' ? this.slidingIn : this.fadingIn;
+    arriving.update((set) => new Set(set).add(landedId));
+    const animation = plan.clone.animate(
+      [
+        { opacity: 1, transform: 'translateY(0px)' },
+        { opacity: 0, transform: 'translateY(-48px)' },
+      ],
+      { duration: INSTALL_OUT_MS, easing: 'ease-in', fill: 'forwards' },
+    );
+    await animation.finished.catch(() => undefined);
+    plan.clone.remove();
+    // the card at the destination comes in after it, as long as it takes
+    await new Promise<void>((resolve) => setTimeout(resolve, kind === 'slide' ? INSTALL_IN_MS + 350 : INSTALL_IN_MS));
+    arriving.update((set) => {
+      const next = new Set(set);
+      next.delete(landedId);
+      return next;
+    });
+  }
+
+  /**
+   * A rez, first part: a copy of the card as it is (its old face) is kept on screen over it.
+   * Call it before giving the engine the command.
+   */
+  public prepareFlip(objectId: number): InstallPlan | null {
+    const source = this.host.querySelector<HTMLElement>(`[data-obj="${objectId}"]`);
+    console.info('[game] flip: card', source ? 'found' : 'NOT found', objectId);
+    if (!source) return null;
+    const r = source.getBoundingClientRect();
+    const clone = source.cloneNode(true) as HTMLElement;
+    Object.assign(clone.style, {
+      position: 'fixed',
+      left: `${r.left}px`,
+      top: `${r.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+      margin: '0',
+      zIndex: '5000',
+      pointerEvents: 'none',
+      transformOrigin: 'center',
+    });
+    document.body.appendChild(clone);
+    return { objectId, clone, left: r.left, top: r.top, width: r.width, height: r.height };
+  }
+
+  /**
+   * A rez, second part: right after the engine took the command (the card keeps its id). The old face
+   * narrows to the middle from right and left and goes; then the card, drawn narrowed to nothing from the
+   * start, widens back with its new face.
+   */
+  public async playFlip(plan: InstallPlan): Promise<void> {
+    this.flippingIn.update((set) => new Set(set).add(plan.objectId));
+    const animation = plan.clone.animate(
+      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+      { duration: FLIP_MS, easing: 'ease-in', fill: 'forwards' },
+    );
+    await animation.finished.catch(() => undefined);
+    plan.clone.remove();
+    await new Promise<void>((resolve) => setTimeout(resolve, FLIP_MS));
+    this.flippingIn.update((set) => {
+      const next = new Set(set);
+      next.delete(plan.objectId);
+      return next;
+    });
+  }
+
+  /**
    * Takes the hands as they are: nothing flies in (a game that starts with the hands already dealt, or
    * a quick start while testing). Everything else about the deal is forgotten.
    */
@@ -578,6 +713,33 @@ export class GameBoard {
   }
 
   /** Sets cards flying: each from its deck to just above its place in the hand (where it stops to be read). */
+  /** A copy of the top card of a deck rises and fades out (a card being drawn leaves it). */
+  private riseFromDeck(deck: HTMLElement, delay: number): void {
+    const back = deck.querySelector<HTMLElement>('.pile-back');
+    if (!back) return;
+    const r = back.getBoundingClientRect();
+    const clone = back.cloneNode(true) as HTMLElement;
+    Object.assign(clone.style, {
+      position: 'fixed',
+      left: `${r.left}px`,
+      top: `${r.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+      margin: '0',
+      zIndex: '5000',
+      pointerEvents: 'none',
+    });
+    document.body.appendChild(clone);
+    const animation = clone.animate(
+      [
+        { opacity: 1, transform: 'translateY(0px)' },
+        { opacity: 0, transform: 'translateY(-48px)' },
+      ],
+      { duration: INSTALL_OUT_MS, delay, easing: 'ease-in', fill: 'both' },
+    );
+    void animation.finished.catch(() => undefined).then(() => clone.remove());
+  }
+
   private launch(all: HandKey[]): void {
     // (some may have been adopted since they were asked for)
     const cards = all.filter((card) => !this.known().has(card.key));
@@ -601,6 +763,9 @@ export class GameBoard {
       // it stops with the whole card in view, over the bar; then it settles behind it
       const lift = to.height * 0.3;
       const n = (sideIndex[card.side] = (sideIndex[card.side] ?? -1) + 1);
+      // first a card of the deck rises and goes, then the card of the hand comes down from above
+      this.riseFromDeck(deck, n * DEAL_STAGGER_MS);
+      window.setTimeout(() => this.left.update((left) => new Set(left).add(card.key)), n * DEAL_STAGGER_MS);
       created.push({
         key: card.key,
         side: card.side,
@@ -612,7 +777,7 @@ export class GameBoard {
         dx: from.left + from.width / 2 - (to.left + to.width / 2),
         dy: from.top + from.height / 2 - (to.top - lift + to.height / 2),
         scale: from.width / to.width,
-        delay: n * DEAL_STAGGER_MS,
+        delay: n * DEAL_STAGGER_MS + INSTALL_OUT_MS,
       });
     }
     if (created.length > 0) this.flyers.update((all) => [...all, ...created]);
