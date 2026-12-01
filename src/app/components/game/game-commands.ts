@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { getDefinition } from '../../engine/definitions';
 import { Command, ObjectId, ServerId } from '../../engine/types';
-import { Z, handZone, identityZone, scoreZone } from '../../engine/zones';
+import { Z, handZone, identityZone, scoreZone, serverOfZone } from '../../engine/zones';
 import { PlayerView } from '../../engine/view';
 import { TranslationKey } from '../../i18n/en';
 import { I18nService } from '../../i18n/i18n-service';
@@ -174,6 +174,53 @@ export class GameCommands {
         return none('game.cmd.boost');
       case 'choose':
         return this.choiceLabel(view, c.value);
+    }
+  }
+
+  /**
+   * What a player has just done, as a short line for the opponent to read (`name` is who did it): only
+   * what the opponent may know, so a card that is still hidden is "a card". `null` for the commands
+   * not worth a line (going on, answers to choices…). Call it with the view *before* the command.
+   */
+  public describe(view: PlayerView, c: Command, name: string): Label | null {
+    const l = (key: TranslationKey, ...args: string[]): Label => ({ key, args: [name, ...args] });
+    switch (c.type) {
+      case 'gainCredit':
+        return l('game.act.gainCredit');
+      case 'drawCard':
+        return l('game.act.drawCard');
+      case 'install':
+        if (c.server === 'new') return l('game.act.installNew');
+        if (c.server !== undefined) return l('game.act.installIn', this.serverText(c.server));
+        return l('game.act.install');
+      case 'play':
+        return l('game.act.play');
+      case 'advance': {
+        const server = serverOfZone(view.objects[c.objectId]?.zone ?? '');
+        return server ? l('game.act.advance', this.serverText(server)) : l('game.act.play');
+      }
+      case 'score':
+        return l('game.act.score');
+      case 'rez':
+        return l('game.act.rez');
+      case 'run':
+        return l('game.act.run', this.serverText(c.server));
+      case 'endTurn':
+        return l('game.act.endTurn');
+      case 'useAbility':
+        return l('game.act.useAbility');
+      case 'purge':
+        return l('game.act.purge');
+      case 'removeTag':
+        return l('game.act.removeTag');
+      case 'trashResource':
+        return l('game.act.trashResource');
+      case 'discard':
+        return l('game.act.discard');
+      case 'jackOut':
+        return l('game.act.jackOut');
+      default:
+        return null;
     }
   }
 

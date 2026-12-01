@@ -73,11 +73,6 @@
                 </div>
             }
         </dl>
-        @if (notice(); as n) {
-            @if (n.side === panel.side) {
-                <span class="notice hud-badge" role="status">{{ n.key | t: n.args }}</span>
-            }
-        }
     </div>
 </ng-template>
 
@@ -214,6 +209,20 @@
     </div>
 </ng-template>
 
+<!-- What a player has just done, as notifications at the top of their half: the newest on top, the older
+     ones slide down to make room, and each goes after a few seconds. -->
+<ng-template #toastsTpl let-side>
+    <div class="toasts" aria-live="polite">
+        @for (n of notices(); track n.id) {
+            @if (n.side === side) {
+                <div class="toast-slot" [class.leaving]="n.leaving">
+                    <div class="toast hud-panel is-quiet is-raised">{{ n.key | t: n.args }}</div>
+                </div>
+            }
+        }
+    </div>
+</ng-template>
+
 <!-- The board: the Corp on the left and the Runner on the right (whoever is looking), each in an opaque panel so the background never gets in the way of
      reading. The card under the pointer floats over the *other* half, near the seam, so it never
      covers the card it shows. The run itself is drawn on the Corp's servers (a mark on the ice the
@@ -224,6 +233,7 @@
          screen) slides the Runner's up and the Corp's down, dragging the play area into view behind
          them. -->
     <section class="half hud-panel is-quiet corp-half">
+        <ng-container *ngTemplateOutlet="toastsTpl; context: { $implicit: 'corp' }"></ng-container>
         <div class="viewport">
             <div class="slider" [class.is-open]="!presenting()">
                 <app-game-presentation class="pane" [view]="view()" side="corp" [profile]="players().corp ?? null" [attr.inert]="presenting() ? null : ''"></app-game-presentation>
@@ -240,6 +250,7 @@
     </section>
 
     <section class="half hud-panel is-quiet runner-half">
+        <ng-container *ngTemplateOutlet="toastsTpl; context: { $implicit: 'runner' }"></ng-container>
         <div class="viewport">
             <div class="slider" [class.is-open]="!presenting()" (transitionend)="onSlid($event)">
                 <app-game-presentation class="pane" [view]="view()" side="runner" [profile]="players().runner ?? null" [attr.inert]="presenting() ? null : ''"></app-game-presentation>

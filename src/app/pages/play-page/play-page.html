@@ -14,7 +14,7 @@
     </div>
 </ng-template>
 
-<app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="animateHand()" [thinking]="thinking()" [notice]="notice()" (start)="stage.set('opening')"
+<app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="animateHand()" [thinking]="thinking()" [notices]="notices()" (start)="stage.set('opening')"
     (opened)="stage.set('setup')" (setupDone)="stage.set('deal')" (dealt)="onDealt()" (command)="submit($event)"></app-game-board>
 
 @if (banner(); as b) {

@@ -32,6 +32,15 @@ import { GameInteraction } from '../game-interaction';
 import { GamePlayer } from '../game-player';
 import { GamePreview } from '../game-preview';
 
+/** A notification: who did it, what it says (a key and its arguments) and whether it is on its way out. */
+export interface GameNotice {
+  id: number;
+  side: Side;
+  key: TranslationKey;
+  args: string[];
+  leaving: boolean;
+}
+
 /** The stages of the start of a game (see `GameBoard.stage`). */
 export type GameStage = 'presenting' | 'opening' | 'setup' | 'deal' | 'play';
 
@@ -268,8 +277,8 @@ export class GameBoard {
 
   /** The side that is deciding (the bot taking its time): its bar shows it. */
   public thinking = input<Side | null>(null);
-  /** What a side has just decided, shown for a moment in its bar. */
-  public notice = input<{ side: Side; key: TranslationKey; args: string[] } | null>(null);
+  /** What the players have just done, shown as notifications at the top of the half of whoever did it. */
+  public notices = input<GameNotice[]>([]);
 
   /** Who plays each side, for the presentation (the profile bar at the foot of each half). */
   public players = input<Partial<Record<Side, GamePlayer>>>({});

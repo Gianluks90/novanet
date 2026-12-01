@@ -194,6 +194,10 @@
 }
 
 .stats {
+    display: contents;
+}
+
+.stats {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1022,11 +1026,61 @@
     }
 }
 
-.player-panel .notice {
-    margin-left: auto;
-    flex-shrink: 0;
-    white-space: nowrap;
-    animation: notice-in var(--duration-base) var(--ease-out) both;
+// ---- the notifications: at the top of the half of whoever did something, newest on top. A new one opens
+// its row (so the older ones slide down) and fades in; when its time is up it closes the same way.
+.toasts {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    right: var(--space-4);
+    z-index: 7;
+    display: flex;
+    flex-direction: column;
+    // at the right of the box
+    align-items: flex-end;
+    pointer-events: none;
+}
+
+.toast-slot {
+    // all the same length: wide enough for the longest message ("installa una carta in un nuovo remoto")
+    width: min(22rem, 100%);
+    display: grid;
+    grid-template-rows: 1fr;
+    animation: toast-open 280ms var(--ease-out) backwards;
+
+    &.leaving {
+        grid-template-rows: 0fr;
+        opacity: 0;
+        transition:
+            grid-template-rows 280ms var(--ease-out),
+            opacity 220ms var(--ease-out);
+    }
+
+    .toast {
+        --cut: 8px;
+
+        min-height: 0;
+        overflow: hidden;
+        margin-bottom: var(--space-2);
+        padding: var(--space-2) var(--space-5);
+        font-size: var(--font-size-secondary);
+        // one line; if a message ever is longer than the box it is cut
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}
+
+@keyframes toast-open {
+    from {
+        grid-template-rows: 0fr;
+        opacity: 0;
+    }
+
+    to {
+        grid-template-rows: 1fr;
+        opacity: 1;
+    }
 }
 
 @keyframes think-dot {
@@ -1048,17 +1102,5 @@
 
     to {
         opacity: 0.55;
-    }
-}
-
-@keyframes notice-in {
-    from {
-        opacity: 0;
-        transform: translateX(12px);
-    }
-
-    to {
-        opacity: 1;
-        transform: none;
     }
 }

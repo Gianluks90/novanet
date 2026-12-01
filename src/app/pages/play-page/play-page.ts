@@ -1,13 +1,13 @@
 import { Dialog } from '@angular/cdk/dialog';
-import { TranslationKey } from '../../i18n/en';
 import { Component, Injector, afterNextRender, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { GameActions } from '../../components/game/game-actions/game-actions';
-import { GameBoard, GameStage } from '../../components/game/game-board/game-board';
+import { GameBoard, GameNotice, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
+import { GameCommands, Label } from '../../components/game/game-commands';
 import { GamePlayer } from '../../components/game/game-player';
 import { HeaderSlotDirective } from '../../directives/header-slot';
 import { FirebaseService } from '../../services/firebase-service';
@@ -26,7 +26,10 @@ import { UiIconButton } from '../../ui';
 /** How long a bot "thinks" before a decision (ms), and how long what it decided stays in its bar. */
 const THINK_MULLIGAN_MS = 1300;
 const THINK_MS = 600;
-const NOTICE_MS = 2600;
+const NOTICE_MS = 3200;
+/** How many notifications are kept at most, and how long one takes to close (ms). */
+const NOTICES_MAX = 4;
+const NOTICE_LEAVE_MS = 320;
 
 /**
  * While the game is being built: skip the whole start (the presentation, the decks falling, the deal and
@@ -55,6 +58,7 @@ export class PlayPage {
   private dialog = inject(Dialog);
   private firebase = inject(FirebaseService);
   private injector = inject(Injector);
+  private commands = inject(GameCommands);
 
   /** The side the person plays; the bot plays the other one. */
   public side = signal<Side>('runner');
@@ -68,7 +72,8 @@ export class PlayPage {
   private busy = signal(false);
   /** The side whose bot is deciding right now, and what it has just decided (shown for a moment). */
   public thinking = signal<Side | null>(null);
-  public notice = signal<{ side: Side; key: TranslationKey; args: string[] } | null>(null);
+  public notices = signal<GameNotice[]>([]);
+  private noticeId = 0;
   public thinkingName = computed(() => {
     const side = this.thinking();
     return side ? (this.players()[side].name ?? '') : null;
@@ -214,10 +219,16 @@ export class PlayPage {
           const board = this.board();
           if (!command.keep && board) await board.playMulliganOut(side);
           this.apply(command);
-          this.announce(side, command.keep ? 'game.notice.keep' : 'game.notice.mulligan');
+          this.announce(side, {
+            key: command.keep ? 'game.notice.keep' : 'game.notice.mulligan',
+            args: [this.players()[side].name ?? ''],
+          });
           if (!command.keep && board) await board.playShuffle(side);
         } else {
+          // what it does is told in its bar, from what the player may know (the view before the command)
+          const line = this.commands.describe(this.view(), command, this.players()[side].name ?? '');
           this.apply(command);
+          if (line) this.announce(side, line);
         }
       }
     } finally {
@@ -226,12 +237,17 @@ export class PlayPage {
     }
   }
 
-  /** What a bot has decided, in its bar, for a moment. */
-  private announce(side: Side, key: TranslationKey): void {
+  /** What a player has done, as a notification at the top of their half: it stays a few seconds, then goes. */
+  private announce(side: Side, line: Label): void {
     const generation = this.generation;
-    this.notice.set({ side, key, args: [this.players()[side].name ?? ''] });
+    const id = ++this.noticeId;
+    this.notices.update((all) => [{ id, side, key: line.key, args: line.args, leaving: false }, ...all].slice(0, NOTICES_MAX));
     setTimeout(() => {
-      if (generation === this.generation) this.notice.set(null);
+      if (generation !== this.generation) return;
+      this.notices.update((all) => all.map((n) => (n.id === id ? { ...n, leaving: true } : n)));
+      setTimeout(() => {
+        if (generation === this.generation) this.notices.update((all) => all.filter((n) => n.id !== id));
+      }, NOTICE_LEAVE_MS);
     }, NOTICE_MS);
   }
 
@@ -260,7 +276,7 @@ export class PlayPage {
     this.session.set(this.newSession(side));
     this.generation++;
     this.thinking.set(null);
-    this.notice.set(null);
+    this.notices.set([]);
     this.busy.set(false);
     this.lastBannerTurn = 0;
     this.banner.set(null);
