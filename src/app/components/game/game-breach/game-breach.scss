@@ -1,14 +1,19 @@
-// Over the seam of the board, above the servers; only the backs take the pointer.
+// In the same column as the encounter, at the left of the board; only the backs take the pointer.
 :host {
     grid-area: 1 / 1;
-    justify-self: center;
-    align-self: center;
+    justify-self: start;
+    align-self: start;
+    margin: var(--space-5);
+    max-width: calc(50% - var(--space-5) * 2);
     z-index: 8;
     pointer-events: none;
 }
 
 .breach {
     --cut: 14px;
+    // what does not fit the height of the half scrolls
+    max-height: calc(100cqh - var(--space-5) * 2);
+    overflow-y: auto;
 
     display: flex;
     flex-direction: column;

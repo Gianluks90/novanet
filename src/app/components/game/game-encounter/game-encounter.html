@@ -1,0 +1,50 @@
+<div class="encounter hud-panel is-quiet is-raised" role="status">
+    <span class="hud-tab">{{ 'game.encounter.title' | t }}</span>
+    <div class="ice">
+        @if (card(); as c) {
+            <app-card-art class="art" [card]="c" [style.--card-art-color]="factionColor()"></app-card-art>
+        }
+        <div class="info">
+            <strong class="name">{{ title() }}</strong>
+            @if (strength() !== null) {
+                <span class="strength hud-num">{{ 'game.encounter.strength' | t: [strength()] }}</span>
+            }
+        </div>
+    </div>
+    @for (rule of rules(); track $index) {
+        <p class="rules" [innerHTML]="rule | nrIcons"></p>
+    }
+    <ol class="subs">
+        @for (sub of subs(); track $index) {
+            <li [class.broken]="sub.broken" [class.active]="sub.active">
+                <span class="nr-icon nr-subroutine mark" aria-hidden="true"></span>
+                <span class="text" [innerHTML]="sub.html | nrIcons"></span>
+                @if (sub.broken) {
+                    <app-ui-badge [label]="'game.encounter.broken' | t"></app-ui-badge>
+                }
+            </li>
+        } @empty {
+            <li class="none">{{ 'game.encounter.noSubs' | t }}</li>
+        }
+    </ol>
+    @if (actions().length > 0 || goOn()) {
+        <h4 class="actions-title hud-eyebrow">{{ 'game.encounter.actions' | t }}</h4>
+        <div class="choices" role="group" [attr.aria-label]="'game.encounter.actions' | t">
+            @for (choice of actions(); track $index) {
+                <div class="action" (mouseenter)="hover(choice)" (mouseleave)="hover(null)" (focusin)="hover(choice)" (focusout)="hover(null)">
+                    @if (choice.card; as c) {
+                        <app-card-art class="thumb" [card]="c"></app-card-art>
+                    }
+                    <app-ui-button size="small" [primary]="choice.primary" [text]="choice.label.key | t: choice.label.args"
+                        (click)="submit(choice.command)"></app-ui-button>
+                </div>
+            }
+        </div>
+        @if (goOn(); as go) {
+            <!-- going on is not an action of a breaker: apart, at the right, and only coloured when the pointer is over it -->
+            <div class="go">
+                <button type="button" class="continue" (click)="submit(go.command)">{{ go.label.key | t: go.label.args }}</button>
+            </div>
+        }
+    }
+</div>

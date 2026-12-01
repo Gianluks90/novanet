@@ -85,7 +85,7 @@
     <div class="side corp-side">
         <div class="servers">
             @for (server of servers(); track server.id) {
-                <div class="server" [class.being-run]="view().run?.server === server.id">
+                <div class="server" [class.being-run]="run()?.serverId === server.id">
                     <!-- DOM order: innermost first; the column is turned over, so the innermost is the lowest -->
                     <div class="ice-column">
                         @for (card of server.ice; track card.objectId; let i = $index) {
@@ -275,6 +275,10 @@
         [attr.aria-label]="'game.intro.start' | t" [title]="'game.intro.start' | t" (click)="start.emit()">
         <span class="material-symbols-rounded" aria-hidden="true">play_arrow</span>
     </button>
+
+    @if (encounter(); as shown) {
+        <app-game-encounter [shown]="shown" [view]="view()"></app-game-encounter>
+    }
 
     @if (breach(); as shown) {
         <app-game-breach [shown]="shown" [view]="view()"></app-game-breach>

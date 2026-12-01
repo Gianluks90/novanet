@@ -5,6 +5,7 @@ import { GameActions } from '../../components/game/game-actions/game-actions';
 import { GameBoard, GameNotice, GameStage } from '../../components/game/game-board/game-board';
 import { GameStatus } from '../../components/game/game-status/game-status';
 import { BreachShown } from '../../components/game/game-breach/game-breach';
+import { EncounterShown } from '../../components/game/game-encounter/game-encounter';
 import { GameLog } from '../../components/game/game-log/game-log';
 import { describeEvents } from '../../components/game/game-log/game-log-events';
 import { GameLogPanel } from '../../components/game/game-log/game-log-panel';
@@ -12,7 +13,8 @@ import { GamePointsBanner } from '../../components/game/game-points-banner/game-
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
-import { Z, discardZone, isInstalledZone, scoreZone } from '../../engine/zones';
+import { Z, discardZone, isInstalledZone, scoreZone, zone } from '../../engine/zones';
+import { getDefinition } from '../../engine/definitions';
 import { agendaPoints } from '../../engine/engine';
 import { GameCommands, Label } from '../../components/game/game-commands';
 import { GamePlayer } from '../../components/game/game-player';
@@ -45,6 +47,30 @@ const NOTICE_LEAVE_MS = 320;
  * the mulligans) and begin at turn 1 with both hands kept. Set it to `false` to see the start again.
  */
 const SKIP_GAME_START = true;
+
+
+/** The events the page replays one after the other (the rest of a command is shown as the state). */
+const RUN_EVENTS = new Set([
+  'breach',
+  'access',
+  'steal',
+  'runBegins',
+  'encounter',
+  'break',
+  'boost',
+  'subroutine',
+  'passIce',
+  'approachServer',
+  'endTheRun',
+  'jackOut',
+  'runEnds',
+  'runUnsuccessful',
+]);
+
+/** A step of a run (a position, a break, passing an ice), how long an encounter shows before the first break, and a subroutine resolving (ms). */
+const RUN_STEP_MS = 700;
+const ENCOUNTER_MS = 1000;
+const SUBROUTINE_MS = 1300;
 
 /** The breach panel: how long it shows before the first card, on each card accessed, and after the last one (ms). */
 const BREACH_OPEN_MS = 900;
@@ -112,6 +138,10 @@ export class PlayPage {
   /** Agenda points gained, shown for a moment: who, and the count before and after. */
   /** The breach being shown (see `playBreach`). */
   public breachShown = signal<BreachShown | null>(null);
+  /** The encounter being shown, and where the Runner is while a run is replayed (see `playRunEvent`). */
+  public encounterShown = signal<EncounterShown | null>(null);
+  public runMark = signal<{ serverId: string; position: number } | null>(null);
+  private runServer: string | null = null;
   public pointsBanner = signal<{ mine: boolean; from: number; to: number; stolen: boolean } | null>(null);
   private pointsTimer: ReturnType<typeof setTimeout> | undefined;
   private lastBannerTurn = 0;
@@ -319,9 +349,7 @@ export class PlayPage {
   private async playBreach(events: GameEvent[], first: number, points: number): Promise<void> {
     const board = this.board();
     const generation = this.generation;
-    const relevant = events.some(
-      (e) => e.type === 'breach' || e.type === 'access' || e.type === 'steal' || (e.type === 'trash' && e.detail === 'accessed'),
-    );
+    const relevant = events.some((e) => RUN_EVENTS.has(e.type) || (e.type === 'trash' && e.detail === 'accessed'));
     const after = this.session().state;
     if (!board || this.stage() !== 'play') {
       this.breachShown.set(null);
@@ -353,6 +381,7 @@ export class PlayPage {
       let trashed = 0;
       for (const e of events) {
         if (generation !== this.generation) return;
+        if (await this.playRunEvent(e, after)) continue;
         if (e.type === 'breach' && e.server) {
           this.breachShown.set({ server: e.server, cards: [] });
           await sleep(BREACH_OPEN_MS);
@@ -373,10 +402,92 @@ export class PlayPage {
         }
       }
       for (const id of targets) board.release(id);
+      await this.settleRun();
       if (!this.session().state.breach) await this.closeBreach(generation);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /**
+   * The events of a run before the breach, replayed: where the Runner is (the mark on the ice), the encounter
+   * with an ice (its subroutines: broken by the Runner, then resolving one after the other), passing it, the
+   * run ending. `true` if the event was one of these.
+   */
+  private async playRunEvent(e: GameEvent, after: GameState): Promise<boolean> {
+    const server = e.server ?? this.runServer ?? '';
+    const ices = zone(after, Z.ice(server));
+    const at = (id?: number) => (id === undefined ? -1 : ices.indexOf(id));
+    const mark = (position: number) => this.runMark.set({ serverId: server, position });
+    switch (e.type) {
+      case 'runBegins':
+        this.runServer = e.server ?? null;
+        this.runMark.set({ serverId: e.server ?? '', position: 0 });
+        await sleep(RUN_STEP_MS);
+        return true;
+      case 'encounter': {
+        if (at(e.objectId) >= 0) mark(at(e.objectId));
+        const cardId = e.cardId ?? (e.objectId !== undefined ? after.objects[e.objectId]?.cardId : '') ?? '';
+        const subs = getDefinition(cardId).subroutines ?? [];
+        this.encounterShown.set({ ice: e.objectId ?? -1, cardId, broken: subs.map(() => false), active: null });
+        await sleep(ENCOUNTER_MS);
+        return true;
+      }
+      case 'break': {
+        this.encounterShown.update((enc) => {
+          if (!enc) return enc;
+          const all = e.detail === 'all';
+          // the subroutines broken, 0-based as the command gives them (`all` when the whole ice is)
+          const which = new Set((e.detail ?? '').split(',').map((n) => Number(n)));
+          return { ...enc, broken: enc.broken.map((b, i) => b || all || which.has(i)) };
+        });
+        await sleep(RUN_STEP_MS);
+        return true;
+      }
+      case 'boost':
+        await sleep(RUN_STEP_MS / 2);
+        return true;
+      case 'subroutine':
+        this.encounterShown.update((enc) => (enc ? { ...enc, active: (e.amount ?? 1) - 1 } : enc));
+        await sleep(SUBROUTINE_MS);
+        this.encounterShown.update((enc) => (enc ? { ...enc, active: null } : enc));
+        return true;
+      case 'passIce':
+        if (at(e.objectId) >= 0) mark(at(e.objectId));
+        await sleep(RUN_STEP_MS);
+        this.encounterShown.set(null);
+        return true;
+      case 'approachServer':
+        mark(ices.length);
+        await sleep(RUN_STEP_MS / 2);
+        return true;
+      case 'endTheRun':
+      case 'jackOut':
+        await sleep(RUN_STEP_MS);
+        this.encounterShown.set(null);
+        return true;
+      case 'runEnds':
+      case 'runUnsuccessful':
+        this.encounterShown.set(null);
+        this.runMark.set(null);
+        this.runServer = null;
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** After a replay the state is what is shown again: the encounter it waits on, if any, and no mark. */
+  private async settleRun(): Promise<void> {
+    const state = this.session().state;
+    const enc = state.run?.encounter;
+    if (enc) {
+      this.encounterShown.set({ ice: enc.ice, cardId: state.objects[enc.ice]?.cardId ?? '', broken: [...enc.broken], active: null });
+    } else if (this.encounterShown()) {
+      await sleep(RUN_STEP_MS);
+      this.encounterShown.set(null);
+    }
+    this.runMark.set(null);
   }
 
   /** The card of the last access leaves the panel and goes to its place (the new object `landedId`). */
@@ -509,6 +620,9 @@ export class PlayPage {
     this.pausedTurn = 0;
     this.banner.set(null);
     this.breachShown.set(null);
+    this.encounterShown.set(null);
+    this.runMark.set(null);
+    this.runServer = null;
     this.log.add([{ side: null, key: 'game.log.newGame', args: [], turn: 0, toast: false }]);
     this.begin();
     return true;

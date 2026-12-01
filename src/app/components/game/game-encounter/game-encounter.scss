@@ -1,0 +1,195 @@
+// The run's boxes are docked in a column at the left of the board (over the Corp's empty upper part); the
+// panel takes the pointer only where it has buttons. The card detail is always over them.
+:host {
+    grid-area: 1 / 1;
+    justify-self: start;
+    align-self: start;
+    // against the edge of the Corp's box (top and left), no margin, as the game log is against the screen's
+    margin: 0;
+    // the left half of the Corp's half (the card detail has the right one, with its own margin)
+    width: calc(50% - var(--space-5) / 2);
+    z-index: 8;
+    pointer-events: none;
+}
+
+.encounter {
+    --cut: 14px;
+    // what does not fit the height of the half scrolls
+    max-height: 100cqh;
+    overflow-y: auto;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 100%;
+    padding: var(--space-5) var(--space-4) var(--space-4);
+    animation: encounter-in 300ms var(--ease-out) both;
+}
+
+.ice {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.art {
+    width: 6rem;
+    flex-shrink: 0;
+}
+
+.info {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+}
+
+.name {
+    font-family: var(--font-display);
+    font-size: var(--font-size-lead);
+}
+
+.strength {
+    font-size: var(--font-size-body);
+    text-shadow: none;
+}
+
+// the rules of the ice that are not subroutines (a strength bonus, a condition)
+.rules {
+    margin: 0;
+    color: var(--fg-color-muted);
+    font-size: var(--font-size-secondary);
+    line-height: 1.35;
+}
+
+.subs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+        display: grid;
+        grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+        align-items: start;
+        padding: var(--space-1) var(--space-2);
+        border-left: 2px solid var(--border-muted);
+        font-size: var(--font-size-secondary);
+        line-height: 1.35;
+        transition: background var(--duration-fast), border-color var(--duration-fast);
+    }
+
+    // the subroutine's own icon
+    .mark {
+        width: 1.1rem;
+        height: 1.1rem;
+        margin-top: 0.15rem;
+        background-color: var(--fg-color-muted);
+    }
+
+    // a subroutine the Runner has broken: struck through, with a label; the bar stays off like the others'
+    .broken {
+        .text {
+            color: var(--fg-color-muted);
+            text-decoration: line-through;
+        }
+    }
+
+    // the one resolving: lit
+    .active {
+        border-left-color: var(--error-color);
+        background: color-mix(in srgb, var(--error-color) 18%, transparent);
+        animation: sub-fire 1300ms var(--ease-out) both;
+
+        .mark {
+            background-color: var(--error-color);
+        }
+    }
+
+    .none {
+        color: var(--fg-color-muted);
+    }
+}
+
+// the actions: each with the crop of its breaker's picture, and below a line for going on
+.actions-title {
+    margin: var(--space-2) 0 0;
+}
+
+.choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    pointer-events: auto;
+}
+
+// the buttons of the actions keep their bottom-right chamfer only: the picture beside has the top-left one
+.action app-ui-button {
+    --cut-tl: 0px;
+    // the button takes the height of the row, which is the picture's: its own button then fills the host
+    display: flex;
+}
+
+.action {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-2);
+}
+
+// the picture of the breaker, beside the button (not in it): as it was (its width is at least 1.4rem, its height
+// follows from the shape of the crop). Its height is the reference: the button beside it is as tall.
+.thumb {
+    align-self: stretch;
+    width: auto;
+    height: auto;
+    min-width: 1.4rem;
+    flex-shrink: 0;
+    // the top-left corner is cut (it is not on the button any more), the other is square
+    --card-art-cut: 6px;
+    --card-art-cut-br: 0px;
+}
+
+// going on: at the right, apart from the actions, plain until the pointer is over it
+.go {
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: auto;
+}
+
+.continue {
+    padding: var(--space-1) var(--space-4);
+    border: 1px solid var(--border-muted);
+    background: transparent;
+    color: var(--fg-color-muted);
+    font-family: var(--font-display);
+    font-size: var(--font-size-secondary);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: var(--cursor-pointer, pointer);
+    transition:
+        background-color var(--duration-fast),
+        border-color var(--duration-fast),
+        color var(--duration-fast);
+
+    &:hover,
+    &:focus-visible {
+        border-color: var(--accent-color);
+        background: var(--accent-color);
+        color: var(--on-accent);
+    }
+}
+
+@keyframes encounter-in {
+    from {
+        opacity: 0;
+        transform: translateY(-12px);
+    }
+}
+
+@keyframes sub-fire {
+    from {
+        transform: translateX(-8px);
+        opacity: 0.4;
+    }
+}

@@ -25,6 +25,7 @@ import { TranslationKey } from '../../../i18n/en';
 import { CardBack } from '../../card-back/card-back';
 import { CardImage } from '../../card-image/card-image';
 import { BreachShown, GameBreach } from '../game-breach/game-breach';
+import { EncounterShown, GameEncounter } from '../game-encounter/game-encounter';
 import { GameCard } from '../game-card/game-card';
 import { GamePresentation } from '../game-presentation/game-presentation';
 import { GameCardDetail } from '../game-card-detail/game-card-detail';
@@ -188,7 +189,7 @@ interface Panel {
  */
 @Component({
   selector: 'app-game-board',
-  imports: [GameBreach, GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
+  imports: [GameBreach, GameEncounter, GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
   providers: [GamePreview, GameInteraction],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
@@ -250,7 +251,7 @@ export class GameBoard {
   }
 
   /** The card is the Corp's (the left half): the preview floats over the right half, else the left. */
-  public previewOnRight = computed(() => this.previewState.object()?.owner === 'corp');
+  public previewOnRight = computed(() => this.previewState.onRight() || this.previewState.object()?.owner === 'corp');
 
   public view = input.required<PlayerView>();
   public catalog = input<Catalog>(SYSTEM_GATEWAY_CATALOG);
@@ -351,6 +352,10 @@ export class GameBoard {
   public notices = input<GameNotice[]>([]);
   /** The breach being shown (the cards accessed), driven by the page from the events of the commands. */
   public breach = input<BreachShown | null>(null);
+  /** The encounter being shown (the ice and its subroutines), driven by the page like the breach. */
+  public encounter = input<EncounterShown | null>(null);
+  /** Where the Runner is while the page replays a run (instead of where the state says): the server and the index of the ice from the outermost. */
+  public runMark = input<{ serverId: string; position: number } | null>(null);
 
   /** Who plays each side, for the presentation (the profile bar at the foot of each half). */
   public players = input<Partial<Record<Side, GamePlayer>>>({});
@@ -901,6 +906,8 @@ export class GameBoard {
   // ---- the run, drawn on the Corp's servers
   /** Where the Runner is: the server and the index of the piece of ice from the outermost (`iceCount` = the server). */
   public run = computed(() => {
+    const mark = this.runMark();
+    if (mark) return mark;
     const v = this.view();
     if (!v.run) return null;
     const iceCount = (v.zones['ice:' + v.run.server] ?? []).length;

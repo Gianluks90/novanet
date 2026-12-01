@@ -8,4 +8,6 @@ import { CardObject } from '../../engine/types';
 @Injectable()
 export class GamePreview {
   public readonly object = signal<CardObject | null>(null);
+  /** Show it over the right half whoever the card belongs to (the run's boxes are on the Corp's side, the left one). */
+  public readonly onRight = signal(false);
 }
