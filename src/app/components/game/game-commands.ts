@@ -95,7 +95,7 @@ export class GameCommands {
     if (zone.startsWith('ice:') || zone.startsWith('root:')) return true;
     if (zone === identityZone('corp') || zone === identityZone('runner')) return true;
     if (zone === scoreZone('corp') || zone === scoreZone('runner')) return true;
-    if (zone === Z.archives || zone === Z.heap) return view.zones[zone]?.at(-1) === objectId;
+    if (zone === Z.archives || zone === Z.heap) return view.zones[zone]?.[0] === objectId; // (the top of a pile is its first)
     return false;
   }
 

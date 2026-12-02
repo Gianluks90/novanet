@@ -50,6 +50,14 @@
     gap: var(--space-3);
     width: var(--log-width);
     padding: var(--space-5) var(--space-3) var(--space-3);
+    // it comes in from the right
+    animation: log-in 280ms var(--ease-out) both;
+}
+
+@keyframes log-in {
+    from {
+        transform: translateX(calc(100% + var(--space-3)));
+    }
 }
 
 .tools {

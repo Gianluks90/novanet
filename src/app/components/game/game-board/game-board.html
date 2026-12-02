@@ -2,6 +2,10 @@
 <ng-template #pileTpl let-pile let-label="label">
     <div class="pile" [class.setup-item]="pile.setup">
         <div class="pile-card" [attr.data-deck]="pile.setup ? pile.side : null">
+            @if (pile.under) {
+                <!-- the card that was on top stays under the new one, which comes in over it -->
+                <app-game-card class="pile-under" [object]="pile.under" [landscape]="pile.underSideways"></app-game-card>
+            }
             @if (pile.top) {
                 <app-game-card [object]="pile.top" [landscape]="pile.topSideways" [attr.data-obj]="pile.top.objectId"
                     [class.fading-in]="isFadingIn(pile.top.objectId)" [class.held]="isHeld(pile.top.objectId)"></app-game-card>
@@ -90,7 +94,7 @@
     <div class="side corp-side">
         <div class="servers">
             @for (server of servers(); track server.id) {
-                <div class="server" [class.being-run]="run()?.serverId === server.id">
+                <div class="server" [attr.data-column]="server.id" [class.being-run]="run()?.serverId === server.id">
                     <!-- DOM order: innermost first; the column is turned over, so the innermost is the lowest -->
                     <div class="ice-column">
                         @for (card of server.ice; track card.objectId; let i = $index) {
@@ -110,6 +114,10 @@
                             <div class="pile-card setup-ident" style="--setup-delay: 120ms">
                                 <app-game-card [object]="server.identity"></app-game-card>
                             </div>
+                        }
+                        @if (!server.head && !server.identity && server.root.length === 0) {
+                            <!-- a remote with nothing in its root (emptied, but its ice stays): the empty place, dashed, keeps the ice where it was -->
+                            <div class="pile-card"><div class="pile-empty"></div></div>
                         }
                         @if (server.root.length > 0) {
                             <div class="root">

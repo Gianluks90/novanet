@@ -523,7 +523,27 @@
 // last.
 .root {
     display: flex;
-    gap: var(--space-1);
+    gap: 0;
+
+    app-game-card + app-game-card {
+        margin-left: calc(var(--card-w) * -0.72);
+    }
+}
+
+.server-head {
+    // the stack of the server's cards is its own
+    isolation: isolate;
+
+    // in a central the first card of the root goes under the head
+    &.has-head .root {
+        margin-left: calc(var(--card-w) * -0.72);
+    }
+
+    // the head over what is tucked under it
+    &.has-head > :not(.root) {
+        position: relative;
+        z-index: 101;
+    }
 }
 
 // the ice, laid on its side: listed innermost first, shown from the bottom up, so the outermost ends
@@ -563,6 +583,15 @@
 }
 
 // the card slot of a pile (also the identity at HQ): card-sized, the badge in its corner
+// (the card under the top one, in the middle of the slot, below the top)
+.pile-under {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 0;
+}
+
 .pile-card {
     position: relative;
     display: flex;
@@ -570,6 +599,11 @@
     justify-content: center;
     width: var(--card-w);
     height: var(--card-h);
+
+    // the top card is over the one under it
+    > app-game-card:not(.pile-under) {
+        z-index: 1;
+    }
 
     .pile-back {
         width: var(--card-w);

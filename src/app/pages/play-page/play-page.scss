@@ -7,6 +7,11 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    // on a big screen the match (the board and the commands under it) stops growing and is centred: the cards do not get
+    // bigger from here
+    width: 100%;
+    max-width: var(--game-max-width, 1440px);
+    margin-inline: auto;
 }
 
 app-game-board {

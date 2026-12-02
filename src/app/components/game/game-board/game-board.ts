@@ -150,6 +150,9 @@ interface Pile {
   top: CardObject | null;
   /** The card on top is laid on its side (a facedown card in Archives, CR 4.4.6b). */
   topSideways: boolean;
+  /** The card under the top one (shown under it, so that it does not vanish while the new top arrives). */
+  under?: CardObject | null;
+  underSideways?: boolean;
   /** Side of the card back drawn for the pile. */
   side: Side;
   /** A deck that drops into place when the game sets up (R&D, the stack). */
@@ -559,7 +562,8 @@ export class GameBoard {
       ice: this.objectsIn('ice:' + id).reverse(),
     });
     const archives = this.objectsIn(Z.archives);
-    const lastArchived = archives.at(-1) ?? null;
+    // the engine lists a pile from its top (a card that arrives goes first): the top is the first, not the last
+    const lastArchived = archives[0] ?? null;
     return [
       {
         ...base('archives', 'game.archives'),
@@ -569,6 +573,8 @@ export class GameBoard {
           count: archives.length,
           top: lastArchived,
           topSideways: !!lastArchived && !lastArchived.faceUp,
+          under: archives[1] ?? null,
+          underSideways: !!archives[1] && !archives[1].faceUp,
           side: 'corp',
           setup: false,
         },
@@ -607,7 +613,7 @@ export class GameBoard {
     const heap = this.objectsIn(discardZone('runner'));
     return [
       { label: 'game.stack', count: this.objectsIn(deckZone('runner')).length, top: null, topSideways: false, side: 'runner', setup: true },
-      { label: 'game.heap', count: heap.length, top: heap.at(-1) ?? null, topSideways: false, side: 'runner', setup: false },
+      { label: 'game.heap', count: heap.length, top: heap[0] ?? null, topSideways: false, under: heap[1] ?? null, underSideways: false, side: 'runner', setup: false },
     ];
   });
   public runnerIdentity = computed(() => this.identity('runner'));
@@ -773,6 +779,7 @@ export class GameBoard {
     const arriving = kind === 'slide' ? this.slidingIn : this.fadingIn;
     arriving.update((set) => new Set(set).add(landedId));
     this.release(landedId);
+    void this.revealCard(landedId);
     const animation = plan.clone.animate(
       [
         { opacity: 1, transform: 'translateY(0px)' },
@@ -789,6 +796,35 @@ export class GameBoard {
       next.delete(landedId);
       return next;
     });
+  }
+
+  /**
+   * A card that arrives where the row of servers (which scrolls sideways) is not showing: the row scrolls to it,
+   * smoothly, to put it in the middle. Only that row moves (the scrolling is done by hand, so that nothing else does).
+   */
+  private async revealCard(objectId: number): Promise<void> {
+    let el: HTMLElement | null = null;
+    for (let frame = 0; frame < 40 && !el; frame++) {
+      el = this.host.querySelector<HTMLElement>(`[data-obj="${objectId}"]`);
+      if (!el) await nextFrame();
+    }
+    if (el) this.scrollRowTo(el);
+  }
+
+  /** Whatever happens at a server that the row of servers is not showing: the row scrolls to it. */
+  public revealServer(serverId: string): void {
+    const column = this.host.querySelector<HTMLElement>(`[data-column="${serverId}"]`);
+    if (column) this.scrollRowTo(column);
+  }
+
+  /** The row of servers (the Corp's side, which scrolls sideways) puts `el` in the middle if it is not in view. */
+  private scrollRowTo(el: HTMLElement): void {
+    const scroller = el.closest<HTMLElement>('.side');
+    if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
+    const area = scroller.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    if (rect.left >= area.left && rect.right <= area.right) return;
+    scroller.scrollTo({ left: scroller.scrollLeft + (rect.left - area.left) - (area.width - rect.width) / 2, behavior: 'smooth' });
   }
 
   /**

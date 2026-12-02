@@ -337,6 +337,9 @@ export class PlayPage {
     const first = state.nextObjectId;
     const points = agendaPoints(state, SYSTEM_GATEWAY_CATALOG, 'runner');
     this.captured = [];
+    // a command about a server the row of servers is not showing: the row goes there first
+    const server = this.serverOfCommand(command, state);
+    if (server) this.board()?.revealServer(server);
     await this.animateCommand(command);
     await this.playBreach(this.captured, first, points);
   }
@@ -398,6 +401,7 @@ export class PlayPage {
         if (generation !== this.generation) return;
         if (await this.playRunEvent(e, after)) continue;
         if (e.type === 'breach' && e.server) {
+          this.board()?.revealServer(e.server);
           this.breachShown.set({ server: e.server, cards: [] });
           await sleep(BREACH_OPEN_MS);
         } else if (e.type === 'access' && e.objectId !== undefined) {
@@ -434,6 +438,8 @@ export class PlayPage {
     const ices = zone(after, Z.ice(server));
     const at = (id?: number) => (id === undefined ? -1 : ices.indexOf(id));
     const mark = (position: number) => this.runMark.set({ serverId: server, position });
+    // the run is at a server the row is not showing: the row goes there
+    if (e.type === 'runBegins' || e.type === 'encounter' || e.type === 'approachServer') this.board()?.revealServer(server);
     switch (e.type) {
       case 'runBegins':
         this.runServer = e.server ?? null;
