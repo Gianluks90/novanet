@@ -33,7 +33,7 @@
             @for (choice of actions(); track $index) {
                 <div class="action" (mouseenter)="hover(choice)" (mouseleave)="hover(null)" (focusin)="hover(choice)" (focusout)="hover(null)">
                     @if (choice.card; as c) {
-                        <app-card-art class="thumb" [card]="c"></app-card-art>
+                        <app-card-art class="thumb" [card]="c" (click)="inspect(choice)"></app-card-art>
                     }
                     <app-ui-button size="small" [primary]="choice.primary" [text]="choice.label.key | t: choice.label.args"
                         (click)="submit(choice.command)"></app-ui-button>

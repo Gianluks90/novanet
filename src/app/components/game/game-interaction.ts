@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Command, ObjectId, ServerId } from '../../engine/types';
+import { CardObject, Command, ObjectId, ServerId } from '../../engine/types';
 import { PlayerView } from '../../engine/view';
 import { GameCommands, Label, serverOf } from './game-commands';
 
@@ -15,6 +15,10 @@ export class GameInteraction {
 
   public readonly view = signal<PlayerView | null>(null);
   public readonly legal = signal<Command[]>([]);
+  /** The card the viewer has tapped (the mobile layout): the board shows its detail with what can be done with it. */
+  public readonly inspected = signal<CardObject | null>(null);
+  /** The viewer pressed "run": the servers are buttons now (set by the board from the page). */
+  public readonly picking = signal(false);
   /** Where a chosen command goes (set by the board). */
   public emit: (command: Command) => void = () => undefined;
 
@@ -35,7 +39,8 @@ export class GameInteraction {
     const map = new Map<ServerId, Command>();
     for (const command of this.legal()) {
       const server = serverOf(command);
-      if (server !== undefined) map.set(server, command);
+      // a run is started with the "run" button and then a server: they are not buttons until then
+      if (server !== undefined && (command.type !== 'run' || this.picking())) map.set(server, command);
     }
     return map;
   });

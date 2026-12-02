@@ -60,6 +60,11 @@
                     }
                 </dd>
             </div>
+            <!-- the agenda points: in the bar only in the mobile layout (the desktop has them over the agendas) -->
+            <div class="stat mobile-only" [title]="'game.agendaPoints' | t">
+                <dt>{{ 'game.agendaPoints' | t }}</dt>
+                <dd class="hud-num"><span class="nr-icon nr-agenda" aria-hidden="true"></span>{{ panel.points }} / {{ panel.pointsToWin }}</dd>
+            </div>
             @if (panel.side === 'runner') {
                 @if (panel.tags > 0) {
                     <div class="stat warn">
@@ -107,8 +112,8 @@
                         }
                         @if (server.root.length > 0) {
                             <div class="root">
-                                @for (card of server.root; track card.objectId) {
-                                    <app-game-card [object]="card" [attr.data-obj]="card.objectId" [class.fading-in]="isFadingIn(card.objectId)" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
+                                @for (card of server.root; track card.objectId; let i = $index) {
+                                    <app-game-card [object]="card" [style.z-index]="100 - i" [attr.data-obj]="card.objectId" [class.fading-in]="isFadingIn(card.objectId)" [class.flip-in]="isFlippingIn(card.objectId)"></app-game-card>
                                 }
                             </div>
                         }
@@ -231,11 +236,36 @@
      reading. The card under the pointer floats over the *other* half, near the seam, so it never
      covers the card it shows. The run itself is drawn on the Corp's servers (a mark on the ice the
      Runner is at). The turn and the run are told by `app-game-status`, in the app header. -->
-<div class="board" [attr.data-stage]="stage()">
+<div class="board" [attr.data-stage]="stage()" [attr.data-mobile]="mobile() ? mobileSide() : null"
+    [attr.data-opp]="mobile() && mobileView() === 'opponent' ? '' : null">
+    @if (mobile()) {
+        <!-- the mobile layout: yours on show, the opponent as a strip on top with its numbers; a tap opens its half as a
+             sheet from the top (it opens by itself, and stays, during its turn) -->
+        <button type="button" class="opp-strip" [class.open]="mobileView() === 'opponent'"
+            [class.is-turn]="view().turn.active === mobileOpponent()" [disabled]="mobileLocked()"
+            [attr.aria-expanded]="mobileView() === 'opponent'" (click)="toggleOpponent()">
+            <span class="name">{{ 'game.opponent' | t }}</span>
+            <span class="numbers">
+                <span class="nr-icon nr-credit" aria-hidden="true"></span><span class="hud-num">{{ panelOf(mobileOpponent()).credits }}</span>
+                <span class="clicks" aria-hidden="true">
+                    @for (left of panelOf(mobileOpponent()).clicks; track $index) {
+                        <span class="nr-icon nr-click" [class.spent]="!left"></span>
+                    }
+                </span>
+                <span class="nr-icon nr-agenda" aria-hidden="true"></span><span class="hud-num">{{ panelOf(mobileOpponent()).points }}</span>
+            </span>
+            <span class="material-symbols-rounded chevron" aria-hidden="true">expand_more</span>
+        </button>
+    }
+
     <!-- Each half is a window onto two panes stacked one over the other: the presentation of the player
          and the play area. At the start the presentation is showing; the start button (middle of the
          screen) slides the Runner's up and the Corp's down, dragging the play area into view behind
          them. -->
+    @if (mobilePrompt(); as prompt) {
+        <div class="mobile-prompt hud-panel is-quiet is-raised" role="status">{{ prompt.key | t: prompt.args }}</div>
+    }
+
     <section class="half hud-panel is-quiet corp-half">
         <ng-container *ngTemplateOutlet="toastsTpl; context: { $implicit: 'corp' }"></ng-container>
         <div class="viewport">
@@ -282,6 +312,25 @@
 
     @if (breach(); as shown) {
         <app-game-breach [shown]="shown" [view]="view()"></app-game-breach>
+    }
+
+    @if (sheetCard(); as card) {
+        <!-- the mobile layout: the detail of the tapped card from the bottom, and what can be done with it -->
+        <div class="sheet-backdrop" (click)="closeSheet()"></div>
+        <section class="sheet hud-panel is-raised" role="dialog" [attr.aria-label]="'game.detail' | t">
+            <span class="hud-tab">{{ 'game.detail' | t }}</span>
+            <div class="sheet-body">
+                <app-game-card-detail [card]="card" [object]="sheetObject()" [strength]="sheetStrength()"></app-game-card-detail>
+            </div>
+            @if (sheetActions().length > 0) {
+                <div class="sheet-actions">
+                    @for (command of sheetActions(); track $index) {
+                        <app-ui-button [primary]="true" [text]="interaction.label(command).key | t: interaction.label(command).args"
+                            (click)="act(command)"></app-ui-button>
+                    }
+                </div>
+            }
+        </section>
     }
 
     @if (preview(); as card) {

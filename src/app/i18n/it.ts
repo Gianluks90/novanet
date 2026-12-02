@@ -496,6 +496,7 @@ export const IT: Record<TranslationKey, string> = {
   "game.prompt.rez": "Materializzare qualcosa?",
   "game.prompt.encounter": "Incontro: infrangi o continua",
   "game.prompt.choice": "Fai una scelta",
+  "game.prompt.pickServer": "Scegli un server",
   "game.actions": "Azioni",
   "game.newGame": "Nuova partita",
   "game.playAs": "Gioca come",

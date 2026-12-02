@@ -55,6 +55,11 @@
         padding-bottom: var(--bottom-nav-height);
     }
 
+    // a page that has taken over the header has no bottom navigation
+    .app-main-container.no-bottom-nav .app-page-container {
+        padding-bottom: 0;
+    }
+
     .notification-container {
         left: 0;
         width: auto;

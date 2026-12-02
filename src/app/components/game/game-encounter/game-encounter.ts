@@ -10,6 +10,7 @@ import { TranslationKey } from '../../../i18n/en';
 import { FACTION_COLORS } from '../../../const/factionColors';
 import { Card } from '../../../models/card';
 import { NrIconsPipe } from '../../../pipes/nr-icons-pipe';
+import { ViewportService } from '../../../services/viewport-service';
 import { CardTranslationService } from '../../../services/card-translation-service';
 import { UiBadge, UIButton } from '../../../ui';
 import { CardArt } from '../../card-art/card-art';
@@ -59,6 +60,7 @@ export class GameEncounter {
   private translations = inject(CardTranslationService);
   /** The card the pointer is over, which the board shows large (the board provides it). */
   private preview = inject(GamePreview, { optional: true });
+  private mobile = inject(ViewportService).isMobile;
 
   private state = computed(() => ({ ...this.view(), rngState: 0 }) as unknown as GameState);
 
@@ -135,6 +137,11 @@ export class GameEncounter {
   /** The ways to break or boost (each with its breaker's picture), and, apart, going on. */
   protected actions = computed(() => this.choices().filter((c) => c.command.type !== 'continue'));
   protected goOn = computed(() => this.choices().find((c) => c.command.type === 'continue') ?? null);
+
+  /** Mobile: a tap on the picture of a breaker shows its detail (there is no hover). */
+  protected inspect(choice: Choice): void {
+    if (this.mobile() && choice.object) this.interaction.inspected.set(choice.object);
+  }
 
   /** The pointer is over an action (or leaves): the card of its breaker is shown large, as anywhere on the board. */
   protected hover(choice: Choice | null): void {

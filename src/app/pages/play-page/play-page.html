@@ -1,5 +1,4 @@
-<!-- The header carries the status of the match, what is being asked and the commands that are not about a
-     card; the board has the whole page. -->
+<!-- The header carries the status of the match; the commands are in the footer; the board has the rest of the page. -->
 <ng-template appHeaderSlot>
     <app-game-status [view]="view()"></app-game-status>
     @if (stage() === 'play') {
@@ -10,9 +9,7 @@
             <option value="runner">Runner</option>
             <option value="corp">Corp</option>
         </select>
-        <app-ui-icon-button icon="history" [label]="'game.log.title' | t" [active]="logOpen()" (click)="logOpen.set(!logOpen())"></app-ui-icon-button>
-        <app-ui-icon-button icon="restart_alt" [label]="'game.newGame' | t" (click)="restart()"></app-ui-icon-button>
-    </div>
+    }
 </ng-template>
 
 <app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="animateHand()" [thinking]="thinking()" [notices]="notices()" [breach]="breachShown()" [encounter]="encounterShown()" [runMark]="runMark()" (start)="stage.set('opening')"

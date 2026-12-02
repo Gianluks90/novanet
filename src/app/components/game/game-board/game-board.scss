@@ -1,3 +1,4 @@
+@use '../../../../styles/breakpoints' as bp;
 @use '../../../../styles/hud-mixins' as hud;
 
 // The board: the two halves side by side, each in an opaque panel (the
@@ -214,6 +215,11 @@
         align-items: flex-start;
         gap: 2px;
 
+        // only in the mobile layout (see the mobile block)
+        &.mobile-only {
+            display: none;
+        }
+
         dt {
             color: var(--fg-color-muted);
             font-family: var(--font-display);
@@ -329,7 +335,6 @@
     border: 0;
     background: transparent;
     color: var(--accent-color);
-    box-shadow: inset 0 0 0 1px var(--accent-color);
     cursor: var(--cursor-pointer, pointer);
 
     .material-symbols-rounded {
@@ -434,6 +439,9 @@
     gap: var(--space-1);
 }
 
+// The cards in the root of a server (the upgrades) go under the one before: under the server's card (the identity, the
+// pile) in a central, under the asset or agenda in a remote; each peeks out a little to the right, the first one over the
+// last.
 .root {
     display: flex;
     gap: var(--space-1);
@@ -1142,18 +1150,13 @@
             opacity 220ms var(--ease-out);
     }
 
+    // a message of what a player did: a badge, the style of the subtypes of a card, at the right
     .toast {
-        --cut: 8px;
-
+        display: flex;
+        justify-content: flex-end;
         min-height: 0;
         overflow: hidden;
         margin-bottom: var(--space-2);
-        padding: var(--space-2) var(--space-5);
-        font-size: var(--font-size-secondary);
-        // one line; if a message ever is longer than the box it is cut
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 }
 
@@ -1276,4 +1279,201 @@ app-game-card.scored-in {
 // a card that will arrive in its turn (see `GameBoard.hold`)
 app-game-card.held {
     opacity: 0;
+}
+
+// ---- the mobile layout: a switch on top, then one half (yours or the opponent's) the whole width. The card detail
+// that floats over the other half is not shown (it needs a pointer): a later step brings it as a sheet.
+@include bp.mobile {
+    .board {
+        --unit: clamp(34px, min(calc((100cqh - 220px) / 8.6), calc((100cqw - 60px) / 9.5)), 92px);
+
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .corp-half,
+    .runner-half {
+        grid-area: 2 / 1;
+    }
+
+    .board[data-mobile='corp'] .runner-half,
+    .board[data-mobile='runner'] .corp-half {
+        display: none;
+    }
+
+    .preview {
+        display: none;
+    }
+
+    // the agenda points are in the player bar and in the tab of the side that is not on show: the tray under the
+    // hand (the agendas scored and the counter) is not shown
+    .score-area {
+        display: none;
+    }
+
+    // without the labels the row is low and the tab on the top edge ("Opponent") reaches the icons: more room above
+    .player-panel {
+        padding-top: calc(var(--space-3) + 0.8rem);
+    }
+
+    .stats .stat.mobile-only {
+        display: flex;
+    }
+
+    // the player bar has no labels here (the icons say what each number is); the warnings (tags, bad publicity) keep theirs
+    .stats .stat:not(.warn) dt {
+        display: none;
+    }
+
+    // what is asked of you, over the top of the half (there is no dock of commands in this layout)
+    .mobile-prompt {
+        grid-area: 2 / 1;
+        align-self: start;
+        justify-self: center;
+        z-index: 9;
+        margin-top: var(--space-2);
+        padding: var(--space-1) var(--space-4);
+        color: var(--accent-color);
+        font-family: var(--font-display);
+        font-size: var(--font-size-secondary);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        pointer-events: none;
+    }
+
+    // the opponent as a strip on top, with its numbers; open (a tap, or its turn) its half comes down over yours
+    .opp-strip {
+        grid-area: 1 / 1;
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-1) var(--space-3);
+        border: 1px solid var(--border-muted);
+        background: var(--panel-bg);
+        color: var(--fg-color);
+        font-family: var(--font-display);
+        cursor: var(--cursor-pointer, pointer);
+        transition: border-color var(--duration-fast);
+
+        &.open {
+            border-color: var(--accent-color);
+        }
+
+        // locked open during its turn: it is not a button then
+        &:disabled {
+            cursor: default;
+        }
+
+        .name {
+            color: var(--fg-color-muted);
+            font-size: var(--font-size-label);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        &.is-turn .name {
+            color: var(--accent-color);
+        }
+
+        .numbers {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--space-1);
+            margin-right: auto;
+        }
+
+        .nr-icon {
+            width: 1rem;
+            height: 1rem;
+            background-color: var(--accent-color);
+
+            &.spent {
+                opacity: 0.25;
+            }
+        }
+
+        .clicks {
+            display: inline-flex;
+            margin: 0 var(--space-2);
+        }
+
+        .hud-num {
+            font-size: var(--font-size-body);
+            text-shadow: none;
+        }
+
+        .chevron {
+            color: var(--fg-color-muted);
+            transition: transform var(--duration-base);
+        }
+
+        &.open .chevron {
+            transform: rotate(180deg);
+        }
+
+        &:disabled .chevron {
+            visibility: hidden;
+        }
+    }
+
+    // the opponent's half comes down from the top, like a sheet
+    .board[data-opp] .half {
+        animation: opp-sheet 260ms var(--ease-out) both;
+    }
+}
+
+@keyframes opp-sheet {
+    from {
+        opacity: 0;
+        transform: translateY(-2rem);
+    }
+}
+
+// ---- the sheet (mobile): the detail of a tapped card from the bottom, with its actions under it
+.sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 29;
+    background: color-mix(in srgb, black 55%, transparent);
+    animation: sheet-fade 200ms var(--ease-out) both;
+}
+
+.sheet {
+    --cut: 14px;
+
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-height: 80%;
+    padding: var(--space-5) var(--space-3) calc(var(--space-3) + var(--safe-bottom, 0px));
+    animation: sheet-up 260ms var(--ease-out) both;
+}
+
+.sheet-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.sheet-actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+@keyframes sheet-up {
+    from {
+        transform: translateY(100%);
+    }
+}
+
+@keyframes sheet-fade {
+    from {
+        opacity: 0;
+    }
 }

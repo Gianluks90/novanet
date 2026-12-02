@@ -66,7 +66,7 @@ export const routes: Routes = [
     {
         path: 'play',
         title: 'routeTitle.play',
-        // desktop only for now: no `responsive: true`
+        data: { responsive: true },
         loadComponent: () => import('./pages/play-page/play-page').then(m => m.PlayPage),
     },
     {

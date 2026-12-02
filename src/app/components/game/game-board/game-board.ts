@@ -30,6 +30,9 @@ import { GameCard } from '../game-card/game-card';
 import { GamePresentation } from '../game-presentation/game-presentation';
 import { GameCardDetail } from '../game-card-detail/game-card-detail';
 import { gameCard } from '../game-cards';
+import { UiBadge, UIButton } from '../../../ui';
+import { ViewportService } from '../../../services/viewport-service';
+import { GameCommands, serverOf } from '../game-commands';
 import { GameInteraction } from '../game-interaction';
 import { GamePlayer } from '../game-player';
 import { GamePreview } from '../game-preview';
@@ -189,7 +192,7 @@ interface Panel {
  */
 @Component({
   selector: 'app-game-board',
-  imports: [GameBreach, GameEncounter, GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
+  imports: [UiBadge, UIButton, GameBreach, GameEncounter, GameCard, GameCardDetail, GamePresentation, CardBack, CardImage, TranslatePipe, NgTemplateOutlet],
   providers: [GamePreview, GameInteraction],
   templateUrl: './game-board.html',
   styleUrl: './game-board.scss',
@@ -363,6 +366,25 @@ export class GameBoard {
   constructor() {
     this.interaction.emit = (c) => this.command.emit(c);
     effect(() => this.interaction.view.set(this.view()));
+    // a server is to be chosen: the Corp's half is shown (the servers are the buttons); when it is chosen, back to yours
+    let lastPicking = false;
+    effect(() => {
+      const picking = this.pickServer();
+      if (picking === lastPicking) return;
+      lastPicking = picking;
+      if (picking) this.mobileView.set(this.viewer() === 'corp' ? 'own' : 'opponent');
+      else if (this.view().turn.active === this.viewer()) this.mobileView.set('own');
+    });
+    // the turn changes hands: the mobile view follows it (the opponent's during its turn, then yours again)
+    let lastActive: Side | null = null;
+    effect(() => {
+      const v = this.view();
+      const active = v.status === 'playing' ? v.turn.active : null;
+      if (active !== lastActive) {
+        lastActive = active;
+        if (active) this.mobileView.set(active === this.viewer() ? 'own' : 'opponent');
+      }
+    });
     effect(() => this.interaction.legal.set(this.legal()));
     // a new game starts from the presentation: nothing of the last one is known any more (the object ids
     // are numbered again)

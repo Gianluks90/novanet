@@ -6,6 +6,7 @@ import { GameBoard, GameNotice, GameStage } from '../../components/game/game-boa
 import { GameStatus } from '../../components/game/game-status/game-status';
 import { BreachShown } from '../../components/game/game-breach/game-breach';
 import { EncounterShown } from '../../components/game/game-encounter/game-encounter';
+import { ViewportService } from '../../services/viewport-service';
 import { GameLog } from '../../components/game/game-log/game-log';
 import { describeEvents } from '../../components/game/game-log/game-log-events';
 import { GameLogPanel } from '../../components/game/game-log/game-log-panel';
@@ -13,7 +14,7 @@ import { GamePointsBanner } from '../../components/game/game-points-banner/game-
 import { GameTurnBanner } from '../../components/game/game-turn-banner/game-turn-banner';
 import { ConfirmDialog } from '../../components/dialogs/confirm-dialog/confirm-dialog';
 import { DIALOGS_CONFIG, LOCKED_DIALOG } from '../../const/dialogConfig';
-import { Z, discardZone, isInstalledZone, scoreZone, zone } from '../../engine/zones';
+import { Z, discardZone, isInstalledZone, scoreZone, serverOfZone, zone } from '../../engine/zones';
 import { getDefinition } from '../../engine/definitions';
 import { agendaPoints } from '../../engine/engine';
 import { GameCommands, Label } from '../../components/game/game-commands';
@@ -106,6 +107,8 @@ export class PlayPage {
   private injector = inject(Injector);
   private commands = inject(GameCommands);
   private log = inject(GameLog);
+  /** The mobile layout: the header is too small for the match's status and commands, they go in a bar over the board. */
+  protected mobile = inject(ViewportService).isMobile;
   /** The game log panel is open. */
   public logOpen = signal(false);
 
@@ -333,6 +336,15 @@ export class PlayPage {
     this.captured = [];
     await this.animateCommand(command);
     await this.playBreach(this.captured, first, points);
+  }
+
+  /** The server a command is about, if any: a run, a card installed there (or advanced, rezzed, scored), a server chosen. */
+  private serverOfCommand(command: Command, state: GameState): string | null {
+    if (command.type === 'run') return command.server;
+    if (command.type === 'choose' && typeof command.value === 'string' && /^(hq|rd|archives|remote\d+)$/.test(command.value)) return command.value;
+    if (command.type === 'install' && command.server && command.server !== 'new') return command.server;
+    if ('objectId' in command && command.objectId !== undefined) return serverOfZone(state.objects[command.objectId]?.zone ?? '');
+    return null;
   }
 
   /** The events of the command being given (what `apply` got back), for `playBreach`. */

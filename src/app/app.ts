@@ -11,6 +11,7 @@ import { I18nService } from './i18n/i18n-service';
 import { ThemeService } from './services/theme-service';
 import { CardBackService } from './services/card-back-service';
 import { ViewportService } from './services/viewport-service';
+import { HeaderSlotService } from './services/header-slot-service';
 
 @Component({
   selector: 'app-root',
@@ -20,6 +21,8 @@ import { ViewportService } from './services/viewport-service';
 })
 export class App {
   private viewport = inject(ViewportService);
+  /** A page that takes over the header (the match) has no navigation: on mobile no bottom bar and no room for it. */
+  protected slot = inject(HeaderSlotService);
   /** A page has been shown and its route says whether it is adapted to the mobile layout. */
   private navigated = signal(false);
   private routeResponsive = signal(false);

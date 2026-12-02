@@ -30,6 +30,8 @@ const PHASE_KEY: Record<string, TranslationKey> = {
 })
 export class GameStatus {
   public view = input.required<PlayerView>();
+  /** The short form (the mobile bar): just the number of the turn, and the run only while there is one. */
+  public compact = input(false);
 
   public turnLabel = computed(() => {
     const v = this.view();

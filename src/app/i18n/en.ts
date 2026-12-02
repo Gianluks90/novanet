@@ -494,6 +494,7 @@ export const EN = {
   "game.prompt.rez": "Rez anything?",
   "game.prompt.encounter": "Encounter: break or continue",
   "game.prompt.choice": "Make a choice",
+  "game.prompt.pickServer": "Choose a server",
   "game.actions": "Actions",
   "game.newGame": "New game",
   "game.playAs": "Play as",

@@ -1,7 +1,11 @@
+@use '../../../styles/breakpoints' as bp;
+
+// the page: the board, and the row of commands at its foot
 :host {
     // the notice of a turn is laid over the page
     position: relative;
-    display: block;
+    display: flex;
+    flex-direction: column;
     height: 100%;
 }
 
@@ -19,4 +23,34 @@ app-game-board {
     select {
         width: 7rem;
     }
+}
+
+// the mobile layout: a bar with the status and the commands over the board, which takes the rest
+@include bp.mobile {
+    .mobile-bar {
+        display: flex;
+        align-items: center;
+        gap: var(--space-3);
+        padding: var(--space-2) var(--space-3) 0;
+    }
+
+    .log-button {
+        flex-shrink: 0;
+    }
+
+    // the turn, its phase and the run, in a box of their own
+    .turn-box {
+        --cut: 10px;
+
+        flex: 1;
+        min-width: 0;
+        padding: var(--space-2) var(--space-3);
+    }
+
+}
+
+// in the middle of the header, on mobile
+.side-select {
+    width: 7rem;
+    margin: 0 auto;
 }

@@ -1,5 +1,7 @@
 // The run's boxes are docked in a column at the left of the board (over the Corp's empty upper part); the
 // panel takes the pointer only where it has buttons. The card detail is always over them.
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
     grid-area: 1 / 1;
     justify-self: start;
@@ -191,5 +193,40 @@
     from {
         transform: translateX(-8px);
         opacity: 0.4;
+    }
+}
+
+// the mobile layout: a sheet from the bottom, the whole width (the hover is not there: tapping the picture of a
+// breaker shows its detail, and the buttons are bigger for a finger)
+@include bp.mobile {
+    :host {
+        grid-area: 2 / 1;
+        align-self: end;
+        justify-self: stretch;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        z-index: 25;
+    }
+
+    .encounter {
+        max-height: 70cqh;
+        padding-bottom: calc(var(--space-4) + var(--safe-bottom, 0px));
+        animation: encounter-up 260ms var(--ease-out) both;
+    }
+
+    .thumb {
+        min-width: 2.2rem;
+        cursor: var(--cursor-pointer, pointer);
+    }
+
+    .continue {
+        padding: var(--space-2) var(--space-5);
+    }
+}
+
+@keyframes encounter-up {
+    from {
+        transform: translateY(100%);
     }
 }

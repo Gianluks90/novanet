@@ -1,5 +1,11 @@
 <div class="turn">
-    <span class="turn-number">{{ turnLabel().key | t: turnLabel().args }}</span>
+    <span class="turn-number">
+        @if (compact() && view().status === 'playing') {
+            {{ view().turn.number }}
+        } @else {
+            {{ turnLabel().key | t: turnLabel().args }}
+        }
+    </span>
     @if (phaseKey(); as phase) {
         <span class="turn-phase">{{ phase | t }}</span>
     }
@@ -7,6 +13,7 @@
         <span class="turn-phase outcome">{{ result.key | t: result.args }}</span>
     }
 </div>
+@if (!compact() || run()) {
 <div class="run" [class.active]="!!run()">
     @if (run(); as r) {
         <span class="run-title">{{ r.server.key | t: r.server.args }}</span>
@@ -15,3 +22,4 @@
         <span class="run-title">{{ 'game.noRun' | t }}</span>
     }
 </div>
+}

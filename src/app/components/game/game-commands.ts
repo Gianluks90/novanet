@@ -46,9 +46,17 @@ const PROMPT_KEYS: Record<string, TranslationKey> = {
   choice: 'game.prompt.choice',
 };
 
-/** Commands about a server, not about a card or the turn. */
+/** A server (not "a new one") as an answer to a choice. */
+const SERVER_ANSWER = /^(hq|rd|archives|remote\d+)$/;
+
+/**
+ * Commands about a server, not about a card or the turn: a run, and the answer to "choose a server" (Jailbreak and
+ * the like): the server is the button.
+ */
 export function serverOf(command: Command): ServerId | undefined {
-  return command.type === 'run' ? command.server : undefined;
+  if (command.type === 'run') return command.server;
+  if (command.type === 'choose' && typeof command.value === 'string' && SERVER_ANSWER.test(command.value)) return command.value;
+  return undefined;
 }
 
 /**

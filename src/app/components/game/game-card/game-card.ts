@@ -6,6 +6,7 @@ import { CardBack } from '../../card-back/card-back';
 import { TranslatePipe } from '../../../i18n/translate-pipe';
 import { TranslationKey } from '../../../i18n/en';
 import { gameCard } from '../game-cards';
+import { ViewportService } from '../../../services/viewport-service';
 import { GameInteraction } from '../game-interaction';
 import { GamePreview } from '../game-preview';
 
@@ -42,6 +43,7 @@ export const COUNTERS: { kind: CounterKind; icon: string; nr?: string; label: Tr
     '[class.selected]': 'selected()',
     '[class.landscape]': 'landscape()',
     '[class.actionable]': 'actions().length > 0',
+    '(click)': 'onTap()',
     '(mouseenter)': 'onEnter()',
     '(mouseleave)': 'onLeave()',
   },
@@ -53,6 +55,8 @@ export class GameCard {
   public object = input.required<CardObject>();
 
   private interaction = inject(GameInteraction, { optional: true });
+  /** The mobile layout: no pointer, so no hover and no click that acts: a tap shows the detail (with the actions, under it). */
+  protected mobile = inject(ViewportService).isMobile;
 
   /** The legal commands about this card, empty when there is nothing to do with it. */
   public actions = computed<Command[]>(
@@ -65,6 +69,10 @@ export class GameCard {
 
   protected run(command: Command): void {
     this.interaction?.submit(command);
+  }
+
+  protected onTap(): void {
+    if (this.mobile() && this.card()) this.interaction?.inspected.set(this.object());
   }
 
   protected onEnter(): void {

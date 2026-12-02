@@ -1,4 +1,6 @@
 // In the same column as the encounter, at the left of the board; only the backs take the pointer.
+@use '../../../../styles/breakpoints' as bp;
+
 :host {
     grid-area: 1 / 1;
     justify-self: start;
@@ -90,5 +92,35 @@
 @keyframes breach-face {
     from {
         transform: scaleX(0);
+    }
+}
+
+// the mobile layout: a sheet from the bottom, the whole width, with smaller cards (three of them in a row)
+@include bp.mobile {
+    :host {
+        grid-area: 2 / 1;
+        align-self: end;
+        justify-self: stretch;
+        width: auto;
+        max-width: none;
+        margin: 0;
+        z-index: 25;
+    }
+
+    .breach {
+        max-height: 70cqh;
+        padding-bottom: calc(var(--space-4) + var(--safe-bottom, 0px));
+        animation: breach-up 260ms var(--ease-out) both;
+    }
+
+    .slot,
+    .slot app-game-card {
+        --card-w: 5rem;
+    }
+}
+
+@keyframes breach-up {
+    from {
+        transform: translateY(100%);
     }
 }
