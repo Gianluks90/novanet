@@ -326,8 +326,8 @@
     }
 }
 
-// a server the Runner can run on: its caption is a button (outline drawn inside, so the column keeps
-// its width)
+// a server the Runner can run on: its caption is a button (the server itself shows it with the corners that close in, see
+// `.targetable`)
 .run-btn {
     display: inline-flex;
     align-items: center;
@@ -437,6 +437,85 @@
     align-items: flex-start;
     justify-content: center;
     gap: var(--space-1);
+
+    // a server that can be attacked: four right-angle corners at the corners of its card, closing in again and again, so
+    // that it is clear which ones can be chosen
+    &.targetable {
+        cursor: var(--cursor-pointer, pointer);
+
+        &::before {
+            content: '';
+            position: absolute;
+            inset: -3px;
+            // over the cards of the server (the stack of its cards goes up to 101)
+            z-index: 200;
+            pointer-events: none;
+            --corner: linear-gradient(var(--accent-color), var(--accent-color));
+            background:
+                var(--corner) top left / 14px 2px no-repeat,
+                var(--corner) top left / 2px 14px no-repeat,
+                var(--corner) top right / 14px 2px no-repeat,
+                var(--corner) top right / 2px 14px no-repeat,
+                var(--corner) bottom left / 14px 2px no-repeat,
+                var(--corner) bottom left / 2px 14px no-repeat,
+                var(--corner) bottom right / 14px 2px no-repeat,
+                var(--corner) bottom right / 2px 14px no-repeat;
+            animation: corners-in 1100ms ease-out infinite;
+        }
+    }
+}
+
+// (the corners start a few pixels out, not a share of the size of the box: a box that is wide would have them start far away)
+@keyframes corners-in {
+    from {
+        inset: -12px;
+        opacity: 0.35;
+    }
+
+    to {
+        inset: -3px;
+        opacity: 1;
+    }
+}
+
+// a run is on: a warning at the top of the Corp's side (the notices are at the right)
+.run-alert {
+    position: absolute;
+    top: var(--space-4);
+    left: var(--space-4);
+    z-index: 7;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    border-left: 3px solid var(--error-color);
+    background: color-mix(in srgb, var(--error-color) 16%, var(--panel-bg));
+    color: var(--error-color);
+    font-family: var(--font-display);
+    font-size: var(--font-size-secondary);
+    font-weight: var(--font-weight-bold);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    pointer-events: none;
+    animation: run-alert-in 240ms var(--ease-out) both;
+
+    .material-symbols-rounded {
+        font-size: 1.2rem;
+        animation: run-alert-blink 1s ease-in-out infinite alternate;
+    }
+}
+
+@keyframes run-alert-in {
+    from {
+        opacity: 0;
+        transform: translateY(-0.5rem);
+    }
+}
+
+@keyframes run-alert-blink {
+    from {
+        opacity: 0.4;
+    }
 }
 
 // The cards in the root of a server (the upgrades) go under the one before: under the server's card (the identity, the

@@ -226,6 +226,44 @@ export class GameBoard {
     }
   });
 
+  // ---- the mobile layout: a tap on a card opens its detail as a sheet from the bottom, with the actions under it
+  /** The card tapped, as it is in the game now (counters, rezzed or not) if it is still there. */
+  protected sheetObject = computed(() => {
+    const tapped = this.interaction.inspected();
+    return tapped ? (this.view().objects[tapped.objectId] ?? tapped) : null;
+  });
+  protected sheetCard = computed(() => gameCard(this.sheetObject()?.cardId ?? ''));
+  protected sheetStrength = computed<number | null>(() => {
+    const object = this.sheetObject();
+    const card = this.sheetCard();
+    if (!object || !card || card.strength == null) return null;
+    if (!object.zone.startsWith('ice:') && object.zone !== Z.rig) return null;
+    try {
+      return strengthOf(this.state(), this.catalog(), object.objectId);
+    } catch {
+      return null;
+    }
+  });
+  /** What can be done with the card (the engine's legal commands about it), each as a button. */
+  protected sheetActions = computed(() => {
+    const id = this.sheetObject()?.objectId;
+    return id === undefined ? [] : (this.interaction.byObject().get(id) ?? []);
+  });
+  /** A click on the server itself (not on a button or a card action in it) while choosing where to run: run there. */
+  protected pickRun(event: Event, serverId: string): void {
+    const command = this.interaction.runs().get(serverId);
+    if (!command || (event.target as HTMLElement).closest('button, a')) return;
+    this.interaction.submit(command);
+  }
+
+  protected closeSheet(): void {
+    this.interaction.inspected.set(null);
+  }
+  protected act(command: Command): void {
+    this.closeSheet();
+    this.interaction.submit(command);
+  }
+
   /** Shift is held: the preview shows the whole picture of the card, as printed, instead of the detail. */
   public fullCard = signal(false);
 
@@ -355,6 +393,8 @@ export class GameBoard {
   public notices = input<GameNotice[]>([]);
   /** The breach being shown (the cards accessed), driven by the page from the events of the commands. */
   public breach = input<BreachShown | null>(null);
+  /** The viewer pressed "run" (in the footer) and has to choose the server: the servers are buttons. */
+  public runPicking = input(false);
   /** The encounter being shown (the ice and its subroutines), driven by the page like the breach. */
   public encounter = input<EncounterShown | null>(null);
   /** Where the Runner is while the page replays a run (instead of where the state says): the server and the index of the ice from the outermost. */
@@ -386,6 +426,7 @@ export class GameBoard {
       }
     });
     effect(() => this.interaction.legal.set(this.legal()));
+    effect(() => this.interaction.picking.set(this.runPicking()));
     // a new game starts from the presentation: nothing of the last one is known any more (the object ids
     // are numbered again)
     effect(() => {
@@ -468,6 +509,35 @@ export class GameBoard {
   public clicksLeft = (panel: Panel) => panel.clicks.filter((c) => c).length;
 
   public panels = computed(() => ({ corp: this.panel('corp'), runner: this.panel('runner') }));
+  // ---- the mobile layout: one half at a time (yours, or the opponent's), the other side's numbers in a strip
+  protected mobile = inject(ViewportService).isMobile;
+  /** Which half the mobile layout shows: `own` or `opponent`. */
+  protected mobileView = signal<string>('own');
+  protected mobileSide = computed<Side>(() => (this.mobileView() === 'own' ? this.viewer() : other(this.viewer())));
+  /** The viewer has to choose a server (an event that asks where to run): the servers are the Corp's, so that is the half to see. */
+  protected pickServer = computed(
+    () =>
+      this.interaction.legal().some((c) => (c.type === 'choose' && serverOf(c) !== undefined) || (c.type === 'run' && this.runPicking())),
+  );
+  /** During the opponent's turn its half is open and cannot be closed, and neither while a server is to be chosen: the strip is locked. */
+  protected mobileLocked = computed(
+    () => this.pickServer() || (this.view().status === 'playing' && this.view().turn.active !== this.viewer()),
+  );
+  /** What is asked of the viewer, as a line over the half (the mobile layout has no dock for it). */
+  private commands = inject(GameCommands);
+  protected mobilePrompt = computed(() => {
+    const v = this.view();
+    if (!this.mobile() || v.status !== 'playing' || v.pending?.player !== this.viewer()) return null;
+    // only for the server to choose (the footer's row of commands has the prompt of every other decision)
+    if (!this.pickServer()) return null;
+    return this.pickServer() ? { key: 'game.prompt.pickServer' as const, args: [] as string[] } : this.commands.prompt(v);
+  });
+  /** The opponent, whose strip is on top of the mobile layout (a tap opens its half like a sheet from the top). */
+  protected mobileOpponent = computed<Side>(() => other(this.viewer()));
+  protected toggleOpponent(): void {
+    if (!this.mobileLocked()) this.mobileView.set(this.mobileView() === 'own' ? 'opponent' : 'own');
+  }
+
   /** A side's numbers, for the templates that are given a side. */
   protected panelOf = (side: Side) => this.panels()[side];
 

@@ -1,20 +1,30 @@
 @if (prompt(); as p) {
-    <span class="prompt" [class.mine]="mine() || !!thinking()">{{ p.key | t: p.args }}</span>
+    @if (mine()) {
+        <span class="prompt mine">{{ p.key | t: p.args }}</span>
+    } @else {
+        <!-- the opponent's (waiting for it, it is deciding): a badge, the style of the subtypes of a card -->
+        <app-ui-badge [label]="p.key | t: p.args"></app-ui-badge>
+    }
 }
 
 @if (mine()) {
     <div class="buttons" role="group" [attr.aria-label]="'game.actions' | t">
-        @for (b of inlineChoices(); track $index) {
-            <app-ui-button size="small" [icon]="b.icon" [text]="b.label.key | t: b.label.args" [primary]="b.primary"
-                (click)="send(b.command)"></app-ui-button>
+        @for (b of inlineChoices(); track $index; let i = $index) {
+            <app-ui-button [style.--i]="i" [text]="b.label.key | t: b.label.args" (click)="send(b.command)"></app-ui-button>
         }
         @if (menuChoices().length > 0) {
-            <app-ui-button size="small" icon="list" [text]="'game.cmd.choose' | t" [primary]="true"
-                [cdkMenuTriggerFor]="choiceMenu"></app-ui-button>
+            <app-ui-button [text]="'game.cmd.choose' | t" [cdkMenuTriggerFor]="choiceMenu"></app-ui-button>
         }
-        @for (b of actions(); track $index) {
-            <app-ui-button size="small" [icon]="b.icon" [text]="b.label.key | t: b.label.args" [primary]="b.primary"
-                (click)="send(b.command)"></app-ui-button>
+        @for (slot of slots(); track slot.key; let i = $index) {
+            @if (slot.kind === 'menu' && slot.commands.length > 1) {
+                <app-ui-button [style.--i]="i" [pipeIcon]="slot.cost" [text]="slot.label | t" [cdkMenuTriggerFor]="trashMenu"></app-ui-button>
+            } @else {
+                <app-ui-button [style.--i]="i" [pipeIcon]="slot.cost" [text]="slot.label | t" [disabled]="slot.commands.length === 0"
+                    [class.active]="slot.kind === 'run' && runPicking()" (click)="activate(slot)"></app-ui-button>
+            }
+        }
+        @for (b of actions(); track $index; let i = $index) {
+            <app-ui-button [style.--i]="slots().length + i" [text]="b.label.key | t: b.label.args" (click)="send(b.command)"></app-ui-button>
         }
     </div>
 }
@@ -25,6 +35,14 @@
             <button type="button" class="ui-menu-item" cdkMenuItem (cdkMenuItemTriggered)="send(b.command)">
                 {{ b.label.key | t: b.label.args }}
             </button>
+        }
+    </div>
+</ng-template>
+
+<ng-template #trashMenu>
+    <div class="ui-menu" cdkMenu>
+        @for (c of trashChoices(); track $index) {
+            <button type="button" class="ui-menu-item" cdkMenuItem (cdkMenuItemTriggered)="send(c)">{{ titleOf(c) }}</button>
         }
     </div>
 </ng-template>

@@ -1,19 +1,47 @@
 <!-- The header carries the status of the match; the commands are in the footer; the board has the rest of the page. -->
 <ng-template appHeaderSlot>
-    <app-game-status [view]="view()"></app-game-status>
-    @if (stage() === 'play') {
-        <app-game-actions [view]="view()" [legal]="legal()" [thinking]="thinkingName()" (command)="submit($event)"></app-game-actions>
-    }
-    <div class="game-menu">
-        <select [value]="side()" [attr.aria-label]="'game.playAs' | t" (change)="changeSide($any($event.target))">
+    @if (!mobile()) {
+        <app-game-status [view]="view()"></app-game-status>
+        <div class="game-menu">
+            <select [value]="side()" [attr.aria-label]="'game.playAs' | t" (change)="changeSide($any($event.target))">
+                <option value="runner">Runner</option>
+                <option value="corp">Corp</option>
+            </select>
+            <app-ui-icon-button icon="history" [label]="'game.log.title' | t" [active]="logOpen()" (click)="logOpen.set(!logOpen())"></app-ui-icon-button>
+            <app-ui-icon-button icon="restart_alt" [label]="'game.newGame' | t" (click)="restart()"></app-ui-icon-button>
+        </div>
+    } @else {
+        <!-- the mobile layout: only the side to play, in the middle of the header (it is for testing) -->
+        <select class="side-select" [value]="side()" [attr.aria-label]="'game.playAs' | t" (change)="changeSide($any($event.target))">
             <option value="runner">Runner</option>
             <option value="corp">Corp</option>
         </select>
     }
 </ng-template>
 
-<app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="animateHand()" [thinking]="thinking()" [notices]="notices()" [breach]="breachShown()" [encounter]="encounterShown()" [runMark]="runMark()" (start)="stage.set('opening')"
+@if (mobile()) {
+    <!-- the mobile layout: the status of the turn in a box, and the log (icon only), over the board (the header is too small; no basic
+         action buttons here for now) -->
+    <div class="mobile-bar">
+        <div class="turn-box hud-panel is-quiet is-raised">
+            <app-game-status [view]="view()" [compact]="true"></app-game-status>
+        </div>
+        <div class="log-button">
+            <app-ui-icon-button icon="history" [label]="'game.log.title' | t" [active]="logOpen()" (click)="logOpen.set(!logOpen())"></app-ui-icon-button>
+        </div>
+    </div>
+}
+
+<app-game-board [view]="view()" [legal]="legal()" [stage]="stage()" [players]="players()" [animateHand]="animateHand()" [thinking]="thinking()" [notices]="notices()" [breach]="breachShown()" [runPicking]="runPicking()" [encounter]="encounterShown()" [runMark]="runMark()" (start)="stage.set('opening')"
     (opened)="stage.set('setup')" (setupDone)="stage.set('deal')" (dealt)="onDealt()" (command)="submit($event)"></app-game-board>
+
+<!-- the commands that are not about a card or a server, as a row at the foot of the page (no box): they scroll sideways if they do not fit -->
+<footer class="command-bar">
+    @if (stage() === 'play') {
+        <app-game-actions [view]="view()" [legal]="legal()" [thinking]="thinkingName()" [runPicking]="runPicking()"
+            (toggleRun)="runPicking.set(!runPicking())" (command)="submit($event)"></app-game-actions>
+    }
+</footer>
 
 @if (banner(); as b) {
     <app-game-turn-banner [turn]="b.turn" [mine]="b.mine"></app-game-turn-banner>

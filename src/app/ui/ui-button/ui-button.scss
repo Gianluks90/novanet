@@ -5,7 +5,7 @@
 .ui-standard-btn {
     --cut: 9px;
     --line: 1px;
-    --stroke: var(--accent-color);
+    --stroke: var(--button-stroke, var(--accent-color));
     --fill: var(--bg-container-color);
 
     position: relative;
@@ -15,7 +15,7 @@
     padding: var(--space-2) var(--space-4);
     border: 0;
     background: var(--stroke);
-    color: var(--accent-color);
+    color: var(--button-color, var(--accent-color));
     font-family: var(--font-display);
     font-size: var(--font-size-body);
     font-weight: 600;

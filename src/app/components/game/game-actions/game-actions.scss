@@ -1,9 +1,17 @@
+// a row that does not wrap: the commands scroll sideways when they do not fit
 :host {
     display: flex;
+    flex-wrap: nowrap;
     align-items: center;
     flex: 1;
     min-width: 0;
     gap: var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
 }
 
 .prompt {
@@ -24,6 +32,33 @@
 .buttons {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
     gap: var(--space-2);
+
+    app-ui-button {
+        flex-shrink: 0;
+        white-space: nowrap;
+        // they come in one after the other, a little apart, from below
+        animation: dock-in 320ms var(--ease-out) backwards;
+        animation-delay: calc(var(--i, 0) * 70ms);
+
+        // grey until the pointer is over it (and while it is the one being used)
+        --button-stroke: var(--border-muted);
+        --button-color: var(--fg-color-muted);
+
+        &:hover,
+        &:focus-within,
+        &.active {
+            --button-stroke: var(--accent-color);
+            --button-color: var(--accent-color);
+        }
+    }
+}
+
+@keyframes dock-in {
+    from {
+        opacity: 0;
+        transform: translateY(1.2rem);
+    }
 }

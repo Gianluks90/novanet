@@ -10,7 +10,24 @@
 }
 
 app-game-board {
-    height: 100%;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+}
+
+// the commands: a row without a box at the foot of the page, one line that scrolls sideways
+.command-bar {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    // always the height of a row of buttons, whether it is your turn (buttons) or not (a message): what is in it is
+    // centred in that room
+    height: calc(var(--control-height) + var(--space-2) + var(--safe-bottom, 0px));
+    // the board leaves its padding under the halves: the room above the buttons is the same as between the header and
+    // the boxes of the sides (the board's padding)
+    margin-top: 0;
+    padding: 0 var(--space-3) calc(var(--space-2) + var(--safe-bottom, 0px));
 }
 
 // in the header: the side to play and the new game button, at the right edge

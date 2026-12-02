@@ -141,6 +141,8 @@ export class PlayPage {
   /** Agenda points gained, shown for a moment: who, and the count before and after. */
   /** The breach being shown (see `playBreach`). */
   public breachShown = signal<BreachShown | null>(null);
+  /** "Run" was pressed in the footer: the servers are to be chosen (see `GameBoard.runPicking`). */
+  public runPicking = signal(false);
   /** The encounter being shown, and where the Runner is while a run is replayed (see `playRunEvent`). */
   public encounterShown = signal<EncounterShown | null>(null);
   public runMark = signal<{ serverId: string; position: number } | null>(null);
@@ -245,6 +247,7 @@ export class PlayPage {
   }
 
   public async submit(command: Command): Promise<void> {
+    this.runPicking.set(false);
     // a mulligan is a small show: the hand gathers and rises, the deck is shuffled, a new hand is dealt
     const board = this.board();
     if (command.type === 'mulligan' && !command.keep && board) {
