@@ -1,13 +1,20 @@
 import { TranslationKey } from '../../../i18n/en';
 import { CardObject, GameEvent, Side } from '../../../engine/types';
 import { serverOfZone } from '../../../engine/zones';
+import { ABILITY_KEYS } from '../game-abilities';
 
 /**
  * One piece of a log line, kept as data (not as text) so the log reads in the language of the moment
  * and a card can be shown as a card: a card (`hidden`: the viewer could not see it when it happened),
  * a server, a key of the dictionary, or plain text / a number.
  */
-export type LogArg = string | number | { card: string; hidden?: boolean } | { server: string } | { text: TranslationKey };
+export type LogArg =
+  | string
+  | number
+  | { card: string; hidden?: boolean }
+  | { server: string }
+  | { text: TranslationKey }
+  | { sub: { card: string; index: number } };
 
 /** What an event says, before it has a place in the log. */
 export interface LogLine {
@@ -112,7 +119,7 @@ export function describeEvents(events: readonly GameEvent[], ctx: DescribeContex
         line('game.log.passIce', [card(cardId, !object?.faceUp && ctx.viewer === 'runner')]);
         break;
       case 'subroutine':
-        line('game.log.subroutine', [card(cardId), ev.amount ?? 0, ev.detail ?? '']);
+        line('game.log.subroutine', [card(cardId), ev.amount ?? 0, cardId ? { sub: { card: cardId, index: (ev.amount ?? 1) - 1 } } : (ev.detail ?? '')]);
         break;
       case 'break':
         if (ev.detail === 'all') line('game.log.breakAll', [card(cardId)]);
@@ -180,7 +187,7 @@ export function describeEvents(events: readonly GameEvent[], ctx: DescribeContex
         line('game.log.purge');
         break;
       case 'useAbility':
-        if (ev.detail) line('game.log.useAbility', [card(cardId), ev.detail]);
+        if (ev.detail) line('game.log.useAbility', [card(cardId), ABILITY_KEYS[ev.detail] ? { text: ABILITY_KEYS[ev.detail] } : ev.detail]);
         else line('game.log.useAbilityPlain', [card(cardId)]);
         break;
       default:

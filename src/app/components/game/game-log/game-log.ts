@@ -72,11 +72,31 @@ export class GameLog {
     return card ? this.translations.title(card) : cardId;
   }
 
+  /** The text of a subroutine of an ice in the language of the app (from the card's text, as plain text). */
+  public subroutineText(cardId: string, index: number): string {
+    const card = gameCard(cardId);
+    if (!card) return '';
+    const text = this.translations.translation(card.id)?.text || card.text || '';
+    const subs = text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => /^(<[^>]+>)*\s*\[subroutine\]/i.test(l));
+    const line = subs[index] ?? '';
+    return line
+      .replace(/<[^>]+>/g, '')
+      .replace(/\[subroutine\]\s*/i, '')
+      .replace(/\[credit\]/gi, ' cr')
+      .replace(/\[click\]/gi, ' click')
+      .replace(/\[[^\]]+\]/g, '')
+      .trim();
+  }
+
   /** An argument as plain text (a card that was hidden is "a card" unless `reveal`). */
   public argText(arg: LogArg, reveal = false): string {
     if (typeof arg === 'string') return arg;
     if (typeof arg === 'number') return String(arg);
     if ('card' in arg) return arg.hidden && !reveal ? this.i18n.t('game.log.aCard') : this.cardName(arg.card);
+    if ('sub' in arg) return this.subroutineText(arg.sub.card, arg.sub.index);
     if ('server' in arg) {
       const name = this.commands.serverName(arg.server);
       return this.i18n.t(name.key, name.args);

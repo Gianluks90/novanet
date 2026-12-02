@@ -1,3 +1,4 @@
+import { ABILITY_KEYS } from './game-abilities';
 import { Injectable, inject } from '@angular/core';
 import { getDefinition } from '../../engine/definitions';
 import { Command, ObjectId, ServerId } from '../../engine/types';
@@ -138,7 +139,8 @@ export class GameCommands {
       case 'useAbility': {
         const id = c.objectId;
         const ability = getDefinition(view.objects[id]?.cardId ?? '').paid?.[c.ability];
-        return { key: 'game.cmd.useAbility', args: [ability?.name ?? String(c.ability + 1)] };
+        const key = ability ? ABILITY_KEYS[ability.name] : undefined;
+        return { key: 'game.cmd.useAbility', args: [key ? this.i18n.t(key) : (ability?.name ?? String(c.ability + 1))] };
       }
       case 'play':
         return none('game.cmd.play');
